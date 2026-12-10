@@ -1,0 +1,38 @@
+name: Автообновление дашборда CRM
+
+on:
+  schedule:
+    # Время в UTC. Астана = UTC+5.
+    - cron: '0 4-12 * * 1-5'   # пн–пт 09:00–17:00 по Астане, каждый час
+    - cron: '40 12 * * 1-5'    # пн–пт 17:40 по Астане
+  workflow_dispatch: {}        # кнопка «Run workflow» для ручного запуска
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dashboard-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Собрать данные из Битрикс24 и обновить index.html
+        id: build
+        env:
+          BITRIX_WEBHOOK: ${{ secrets.BITRIX_WEBHOOK }}
+        run: node scripts/update.mjs
+      - name: Отправить на сайт
+        run: |
+          git config user.name "ezhunusovsamsung-beep"
+          git config user.email "ezhunusov.samsung@gmail.com"
+          git add index.html
+          git diff --cached --quiet && { echo "Изменений нет"; exit 0; }
+          git commit -m "Auto-update ${{ steps.build.outputs.stamp }}"
+          git push
