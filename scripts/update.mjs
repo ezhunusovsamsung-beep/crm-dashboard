@@ -34,9 +34,11 @@ const sel={'select[0]':'ID','select[1]':'ASSIGNED_BY_ID','select[2]':'STATUS_ID'
 const first=await api('crm.lead.list',{'filter[>=DATE_CREATE]':isoCut+'T00:00:00+05:00','order[ID]':'ASC',...sel,start:0});
 let all=first.result||[];
 if(all.length>=50){let last=all[all.length-1].ID;for(;;){const j=await api('crm.lead.list',{'order[ID]':'ASC','filter[>ID]':last,...sel,start:-1});const r=j.result||[];if(!r.length)break;all=all.concat(r);last=r[r.length-1].ID;if(r.length<50)break;}}
-// Правило Ермека (11.12.2026): лид с «не квал» в комментарии (поле или лента) не учитывается.
-const NQ_RE=/не\s*-?\s*квал/i;const nq=new Set();
-const mine=all.filter(l=>TEAM_OF_L[+l.ASSIGNED_BY_ID]);
+// Правило Ермека (11.12.2026): лид ИЗ ЗВОНКА (МОП позвонил / клиент позвонил) с фразой «не квал» в комментарии
+// (поле или лента) не учитывается. Маркетинговые лиды (Instagram, WhatsApp, формы, Kolesa) это правило не трогает.
+const CALL_SRC=new Set(['RC_GENERATOR','CALL','8','20','44']); // Мои звонки, Мои Звонки - Android, Входящий 700 111 22 55 / 700 599 69 69 / 700 599 69 00
+const NQ_RE=/(^|[^а-яёa-z])не квал(?![а-яёa-z])/i; // ровно «не квал», без вариацийconst nq=new Set();
+const mine=all.filter(l=>TEAM_OF_L[+l.ASSIGNED_BY_ID]&&CALL_SRC.has(String(l.SOURCE_ID)));
 for(const l of mine)if(NQ_RE.test(l.COMMENTS||''))nq.add(+l.ID);
 for(let i=0;i<mine.length;i+=50){const chunk=mine.slice(i,i+50);const p={};chunk.forEach((l,k)=>{p['cmd[c'+k+']']='crm.timeline.comment.list?'+new URLSearchParams({'filter[ENTITY_TYPE]':'lead','filter[ENTITY_ID]':l.ID,'select[0]':'COMMENT'});});
 const b=await api('batch',p);const res=(b.result&&b.result.result)||{};const err=(b.result&&b.result.result_error)||{};if(Object.keys(err).length)throw new Error('batch comments error');
