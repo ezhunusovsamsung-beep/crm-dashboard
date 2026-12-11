@@ -30,11 +30,18 @@ const dealsP=Promise.all(IDS.map(async id=>{const r=await cursor('crm.deal.list'
 const actsP=(async()=>{const mind={};let scanned=0,matched=0,last=0;for(;;){const j=await api('crm.activity.list',{'filter[COMPLETED]':'N','filter[OWNER_TYPE_ID]':2,'select[0]':'ID','select[1]':'OWNER_ID','select[2]':'DEADLINE','select[3]':'RESPONSIBLE_ID','order[ID]':'ASC','filter[>ID]':last,start:-1});const r=j.result||[];if(!r.length)break;for(const a of r){scanned++;if(EXCL.includes(+a.RESPONSIBLE_ID))continue;const ts=a.DEADLINE?Date.parse(a.DEADLINE):NaN;if(isNaN(ts))continue;matched++;const o=+a.OWNER_ID;if(!(o in mind)||ts<mind[o])mind[o]=ts;}last=r[r.length-1].ID;if(r.length<50)break;}return {mind,scanned,matched};})();
 const limP=Promise.all(IDS.map(async id=>{const c=await api('crm.contact.list',{'filter[ASSIGNED_BY_ID]':id,'select[0]':'ID',start:0});const k=await api('crm.company.list',{'filter[ASSIGNED_BY_ID]':id,'select[0]':'ID',start:0});return {id,contacts:+c.total,companies:+k.total};}));
 const leadsP=(async()=>{const st={},so={};for(const [e,o] of [['STATUS',st],['SOURCE',so]]){const j=await api('crm.status.list',{'filter[ENTITY_ID]':e});for(const s of j.result||[])o[s.STATUS_ID]=s.NAME;}
-const sel={'select[0]':'ID','select[1]':'ASSIGNED_BY_ID','select[2]':'STATUS_ID','select[3]':'DATE_CREATE','select[4]':'SOURCE_ID'};
+const sel={'select[0]':'ID','select[1]':'ASSIGNED_BY_ID','select[2]':'STATUS_ID','select[3]':'DATE_CREATE','select[4]':'SOURCE_ID','select[5]':'COMMENTS'};
 const first=await api('crm.lead.list',{'filter[>=DATE_CREATE]':isoCut+'T00:00:00+05:00','order[ID]':'ASC',...sel,start:0});
 let all=first.result||[];
 if(all.length>=50){let last=all[all.length-1].ID;for(;;){const j=await api('crm.lead.list',{'order[ID]':'ASC','filter[>ID]':last,...sel,start:-1});const r=j.result||[];if(!r.length)break;all=all.concat(r);last=r[r.length-1].ID;if(r.length<50)break;}}
-return {all,st,so};})();
+// Правило Ермека (11.12.2026): лид с «не квал» в комментарии (поле или лента) не учитывается.
+const NQ_RE=/не\s*-?\s*квал/i;const nq=new Set();
+const mine=all.filter(l=>TEAM_OF_L[+l.ASSIGNED_BY_ID]);
+for(const l of mine)if(NQ_RE.test(l.COMMENTS||''))nq.add(+l.ID);
+for(let i=0;i<mine.length;i+=50){const chunk=mine.slice(i,i+50);const p={};chunk.forEach((l,k)=>{p['cmd[c'+k+']']='crm.timeline.comment.list?'+new URLSearchParams({'filter[ENTITY_TYPE]':'lead','filter[ENTITY_ID]':l.ID,'select[0]':'COMMENT'});});
+const b=await api('batch',p);const res=(b.result&&b.result.result)||{};const err=(b.result&&b.result.result_error)||{};if(Object.keys(err).length)throw new Error('batch comments error');
+chunk.forEach((l,k)=>{if((res['c'+k]||[]).some(c=>NQ_RE.test(c.COMMENT||'')))nq.add(+l.ID);});}
+return {all:all.filter(l=>!nq.has(+l.ID)),st,so,nq:nq.size};})();
 const nm=new Map();for(const e of getVar(OLD,'NAZ_SEEN')){if(e[1]>=cut&&TEAM_OF[e[2]])nm.set(e[0],e);}
 const nazP=Promise.all(UPD.map(async u=>{let start=0,pg=0;for(;;){const j=await api('crm.item.list',{entityTypeId:3,'select[0]':'id','select[1]':'assignedById','select[2]':'updatedTime','filter[updatedBy]':u,'filter[>=updatedTime]':isoCut+'T00:00:00+05:00','order[id]':'ASC',start});const it=((j.result||{}).items)||[];for(const c of it){const id=+c.id,o=+c.assignedById;if(TEAM_OF[o])nm.set(id,[id,Date.parse(c.updatedTime),o,u]);else nm.delete(id);}pg++;if(j.next===undefined||pg>80)break;start=j.next;}}));
 const [deals,A,lim,LD]=await Promise.all([dealsP,actsP,limP,leadsP]);await nazP;
@@ -90,7 +97,7 @@ const top=[...R.LIMITS_DATA].sort((a,b)=>b.contacts-a.contacts).slice(0,3).map(x
 const none=R.MOP_DATA.filter(m=>m.none>0).map(m=>m.name+' '+m.none);const over=R.MOP_DATA.filter(m=>m.overdue>0).map(m=>m.name+' '+m.overdue);
 const tot=k=>{const o=TEAMSL.map(t=>L[k].teams[t]).reduce((a,t)=>({total:a.total+t.total,good:a.good+t.good,bad:a.bad+t.bad,repeat:a.repeat+t.repeat,work:a.work+t.work,naz:a.naz+t.naz}),{total:0,good:0,bad:0,repeat:0,work:0,naz:0});return Object.values(o).join('/');};
 const tm=Object.fromEntries(TEAMSL.map(t=>[t,Object.values(L.today.teams[t]).join('/')]));
-const summary={chk,almaty:R.almaty,top,none,over,today:tot('today'),week:tot('week'),month:tot('month'),tm,spec:R.specCount,rep:R.repeatCount,scanned:R.scanned};
+const summary={chk,almaty:R.almaty,top,none,over,today:tot('today'),week:tot('week'),month:tot('month'),tm,spec:R.specCount,rep:R.repeatCount,scanned:R.scanned,nqExcluded:LD.nq};
 console.log(JSON.stringify(summary,null,1));
 if (!chk.ok) { console.error('ПРОВЕРКИ НЕ СОШЛИСЬ — сайт не обновлён'); process.exit(2); }
 fs.writeFileSync('index.html', s);
