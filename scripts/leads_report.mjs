@@ -27,9 +27,20 @@ const pad=n=>String(n).padStart(2,'0');
 const dm=ms=>{const d=new Date(ms+H5);return pad(d.getUTCDate())+'.'+pad(d.getUTCMonth()+1);};
 const today=pad(now.getUTCDate())+'.'+pad(now.getUTCMonth()+1)+'.'+now.getUTCFullYear();
 
-const sel={'select[0]':'ID','select[1]':'ASSIGNED_BY_ID','select[2]':'STATUS_ID','select[3]':'DATE_CREATE'};
+const sel={'select[0]':'ID','select[1]':'ASSIGNED_BY_ID','select[2]':'STATUS_ID','select[3]':'DATE_CREATE','select[4]':'SOURCE_ID','select[5]':'COMMENTS'};
 let all=[];const first=await api('crm.lead.list',{'filter[>=DATE_CREATE]':isoCut+'T00:00:00+05:00','order[ID]':'ASC',...sel,start:0});all=first.result||[];
 if(all.length>=50){let last=all[all.length-1].ID;for(;;){const j=await api('crm.lead.list',{'order[ID]':'ASC','filter[>ID]':last,...sel,start:-1});const r=j.result||[];if(!r.length)break;all=all.concat(r);last=r[r.length-1].ID;if(r.length<50)break;}}
+// Правило Ермека (11.12.2026), как в update.mjs: лид ИЗ ЗВОНКА с фразой «не квал» в комментарии
+// (поле или лента) не учитывается. Маркетинговые лиды правило не трогает.
+const CALL_SRC=new Set(['RC_GENERATOR','CALL','8','20','44']);
+const NQ_RE=/(^|[^а-яёa-z])не квал(?![а-яёa-z])/i;
+const nq=new Set();
+{const cand=all.filter(l=>TEAM_OF_L[+l.ASSIGNED_BY_ID]&&CALL_SRC.has(String(l.SOURCE_ID)));
+for(const l of cand)if(NQ_RE.test(l.COMMENTS||''))nq.add(+l.ID);
+for(let i=0;i<cand.length;i+=50){const chunk=cand.slice(i,i+50);const p={};chunk.forEach((l,k)=>{p['cmd[c'+k+']']='crm.timeline.comment.list?'+new URLSearchParams({'filter[ENTITY_TYPE]':'lead','filter[ENTITY_ID]':l.ID,'select[0]':'COMMENT'});});
+const b=await api('batch',p);const res=(b.result&&b.result.result)||{};const err=(b.result&&b.result.result_error)||{};if(Object.keys(err).length)throw new Error('batch comments error');
+chunk.forEach((l,k)=>{if((res['c'+k]||[]).some(c=>NQ_RE.test(c.COMMENT||'')))nq.add(+l.ID);});}}
+all=all.filter(l=>!nq.has(+l.ID));
 const nm=new Map();for(const e of getVar(OLD,'NAZ_SEEN')){if(e[1]>=cut&&TEAM_OF[e[2]])nm.set(e[0],e);}
 await Promise.all(UPD.map(async u=>{let start=0,pg=0;for(;;){const j=await api('crm.item.list',{entityTypeId:3,'select[0]':'id','select[1]':'assignedById','select[2]':'updatedTime','filter[updatedBy]':u,'filter[>=updatedTime]':isoCut+'T00:00:00+05:00','order[id]':'ASC',start});const it=((j.result||{}).items)||[];for(const c of it){const id=+c.id,o=+c.assignedById;if(TEAM_OF[o])nm.set(id,[id,Date.parse(c.updatedTime),o,u]);else nm.delete(id);}pg++;if(j.next===undefined||pg>80)break;start=j.next;}}));
 const GOOD=['CONVERTED'],BAD=['JUNK','UC_FO80S4','56','23'],REP=['UC_722953'];
