@@ -45,10 +45,35 @@ for(let i=0;i<mine.length;i+=50){const chunk=mine.slice(i,i+50);const p={};chunk
 const b=await api('batch',p);const res=(b.result&&b.result.result)||{};const err=(b.result&&b.result.result_error)||{};if(Object.keys(err).length)throw new Error('batch comments error');
 chunk.forEach((l,k)=>{if((res['c'+k]||[]).some(c=>NQ_RE.test(c.COMMENT||'')))nq.add(+l.ID);});}
 return {all:all.filter(l=>!nq.has(+l.ID)),st,so,nq:nq.size};})();
-const nm=new Map();for(const e of getVar(OLD,'NAZ_SEEN')){if(e[1]>=cut&&TEAM_OF[e[2]])nm.set(e[0],e);}
-const nazP=Promise.all(UPD.map(async u=>{let start=0,pg=0;for(;;){const j=await api('crm.item.list',{entityTypeId:3,'select[0]':'id','select[1]':'assignedById','select[2]':'updatedTime','filter[updatedBy]':u,'filter[>=updatedTime]':isoCut+'T00:00:00+05:00','order[id]':'ASC',start});const it=((j.result||{}).items)||[];for(const c of it){const id=+c.id,o=+c.assignedById;if(TEAM_OF[o])nm.set(id,[id,Date.parse(c.updatedTime),o,u]);else nm.delete(id);}pg++;if(j.next===undefined||pg>80)break;start=j.next;}}));
-const [deals,A,lim,LD]=await Promise.all([dealsP,actsP,limP,leadsP]);await nazP;
-const NAZ_SEEN=[...nm.values()].sort((a,b)=>a[0]-b[0]);
+// Передачи от маркетинга (Мусаева 68534, Назерке 68576) — по истории изменений Битрикса
+// (REST 3.0: crm.contact.history.list / crm.lead.history.list, поле «Ответственный»). Правило Ермека 15.12.2026.
+// Найденные передачи хранятся в index.html (NAZ_SEEN — контакты, REP_SEEN — повторные лиды, HIST_STATE.ts — до какого момента просмотрено),
+// поэтому каждый запуск запрашивает историю только за последние часы.
+const MK=[68534,68576];
+const V3=BASE.replace('/rest/','/rest/api/');
+async function v3(m,body){for(let k=0;k<8;k++){try{const r=await fetch(V3+m,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();if(j.error){if(k===7)throw new Error(m+': '+JSON.stringify(j.error).slice(0,200));await sleep(3000*(k+1));continue;}return j;}catch(e){if(k===7)throw e;await sleep(3000*(k+1));}}}
+const isoA=ms=>new Date(ms+H5).toISOString().slice(0,19)+'+05:00';
+async function histChunk(m,a,b){let out=[],page=1;for(;;){const j=await v3(m,{select:['ownerId','createdTime','authorId','newValue'],filter:[['fieldName','ASSIGNED_BY_ID'],['createdTime','>=',isoA(a)],['createdTime','<',isoA(b)]],order:{id:'ASC'},pagination:{page,limit:50}});const it=(j.result&&j.result.items)||[];out=out.concat(it.filter(x=>MK.includes(+x.authorId)));if(it.length<50)break;if(++page>200)throw new Error('history pages');}return out;}
+async function assignHist(m,fromMs,toMs){const res=[];for(let x=fromMs;x<toMs;x+=D)res.push(...await histChunk(m,x,Math.min(x+D,toMs)));return res;}
+const HIST_IDS=[...new Set(Object.keys(TEAM_OF_L).map(Number))];
+const histP=(async()=>{
+ let HS={ts:0};try{HS=getVar(OLD,'HIST_STATE')}catch(e){}
+ const seed=!!HS.ts; const histFrom=seed?Math.max(cut,HS.ts-2*3600e3):cut; const histTo=Date.now()+60e3;
+ const NAME2ID={};for(const id of HIST_IDS){const u=(((await api('user.get',{ID:id}))||{}).result||[])[0]||{};NAME2ID[[u.NAME,u.SECOND_NAME,u.LAST_NAME].filter(Boolean).join(' ')]=id;NAME2ID[[u.NAME,u.LAST_NAME].filter(Boolean).join(' ')]=id;}
+ const hc=await assignHist('crm.contact.history.list',histFrom,histTo);
+ const hl=await assignHist('crm.lead.history.list',histFrom,histTo);
+ const c=new Map(),l=new Map();
+ if(seed){for(const e of getVar(OLD,'NAZ_SEEN'))if(e[1]>=cut)c.set(e[0],e);let RS=[];try{RS=getVar(OLD,'REP_SEEN')}catch(e){}for(const e of RS)if(e[1]>=cut)l.set(e[0],e);}
+ const put=(m,id,e)=>{const pr=m.get(id);if(!pr||e[1]>=pr[1])m.set(id,e);};
+ for(const x of hc){const o=NAME2ID[x.newValue];if(!o)continue;put(c,+x.ownerId,[+x.ownerId,Date.parse(x.createdTime),o,+x.authorId]);}
+ // лиды: повторный = лиду больше 24 ч на момент передачи (новые ночные лиды передаются в течение суток)
+ const lt=[];for(const x of hl){const o=NAME2ID[x.newValue];if(!o)continue;lt.push([+x.ownerId,Date.parse(x.createdTime),o,+x.authorId]);}
+ const ids=[...new Set(lt.map(e=>e[0]))];const cr={};
+ for(let i=0;i<ids.length;i+=50){const p={};ids.slice(i,i+50).forEach((id,k)=>{p['cmd[c'+k+']']='crm.lead.get?id='+id;});const b=await api('batch',p);const rr=(b.result&&b.result.result)||{};ids.slice(i,i+50).forEach((id,k)=>{if(rr['c'+k])cr[id]=Date.parse(rr['c'+k].DATE_CREATE);});}
+ for(const e of lt){if(!(e[0] in cr))continue;if(e[1]-cr[e[0]]>=D)put(l,e[0],e);else if(l.has(e[0])&&l.get(e[0])[1]<e[1])l.delete(e[0]);}
+ return {c,l,state:{ts:histTo},scanned:[hc.length,hl.length]};})();
+const [deals,A,lim,LD,H]=await Promise.all([dealsP,actsP,limP,leadsP,histP]);
+const NAZ_SEEN=[...H.c.values()].filter(e=>TEAM_OF[e[2]]).sort((a,b)=>a[0]-b[0]);
 const bucket=ts=>ts===undefined?'none':ts<dayStart?'overdue':ts<dayStart+D?'today':ts<nextMon?'week':ts<laterFrom?'nextWeek':'later';
 const mk=()=>({overdue:0,today:0,week:0,nextWeek:0,later:0,none:0});
 const DATA={spec:{},repeat:{}};for(const t of TEAMS){DATA.spec[t]=mk();DATA.repeat[t]=mk();}
@@ -63,15 +88,19 @@ const lbl=ms=>ddmm(ms-SH)+' 18:00';
 const per=[{key:'today',label:'Сегодня',from:lbl(dayStart),ms:dayStart-SH},{key:'week',label:'Неделя',from:lbl(weekStart),ms:weekStart-SH},{key:'month',label:'Месяц',from:lbl(monthStart),ms:monthStart-SH}];
 const LEADS_DATA={periods:per.map(p=>({key:p.key,label:p.label,from:p.from,ms:p.ms}))};
 const leads=LD.all.filter(l=>TEAM_OF_L[+l.ASSIGNED_BY_ID]).map(l=>({id:+l.ID,o:+l.ASSIGNED_BY_ID,s:l.STATUS_ID,src:l.SOURCE_ID,ts:Date.parse(l.DATE_CREATE)}));
+const REP_SEEN=[...H.l.values()].sort((a,b)=>a[0]-b[0]);const HIST_STATE=H.state;
+const reLeads=REP_SEEN.filter(e=>TEAM_OF[e[2]]).map(e=>({id:e[0],o:e[2],ts:e[1]}));
+const REP_NAME='Повторное обращение (старый лид передан маркетингом)';
 const kOf=s=>GOOD.includes(s)?'good':BAD.includes(s)?'bad':REP.includes(s)?'repeat':'work';
 const NAZ_NAME='Переданный контакт (смена ответственного)';
 for(const p of per){const teams={},mops={},stc={},soc={};for(const t of TEAMSL){teams[t]={total:0,good:0,bad:0,repeat:0,work:0,naz:0};mops[t]=T2L[t].map(i=>({name:NAMES[i],total:0,good:0,bad:0,repeat:0,work:0,naz:0}));}
 for(const l of leads){if(!(l.ts>=p.ms))continue;const t=TEAM_OF_L[l.o];const m=mops[t][T2L[t].indexOf(l.o)];const k=kOf(l.s);for(const o of [teams[t],m]){o.total++;o[k]++;}const sn=LD.st[l.s]||l.s;stc[sn]=(stc[sn]||0)+1;const sr=LD.so[l.src]||l.src||'—';(soc[sr]=soc[sr]||{name:sr,total:0,good:0});soc[sr].total++;if(k==='good')soc[sr].good++;}
+for(const r of reLeads){if(!(r.ts>=p.ms))continue;const t=TEAM_OF[r.o];const m=mops[t][T2L[t].indexOf(r.o)];for(const o of [teams[t],m]){o.total++;o.repeat++;}stc[REP_NAME]=(stc[REP_NAME]||0)+1;}
 for(const e of NAZ_SEEN){if(!(e[1]>=p.ms))continue;const t=TEAM_OF[e[2]];const m=mops[t][T2L[t].indexOf(e[2])];for(const o of [teams[t],m]){o.naz++;o.total++;o.work++;}stc[NAZ_NAME]=(stc[NAZ_NAME]||0)+1;}
 LEADS_DATA[p.key]={teams,mops,statuses:Object.entries(stc).map(([name,count])=>({name,count})).sort((a,b)=>b.count-a.count),sources:Object.values(soc).sort((a,b)=>b.total-a.total).slice(0,8)};}
 const cm={good:'g',bad:'b',repeat:'r',work:'w'};
-const LEAD_ITEMS={m:IDSL.map(i=>NAMES[i]),i:[...leads.filter(l=>l.ts>=cut).map(l=>['l',l.id,l.ts,IDSL.indexOf(l.o),cm[kOf(l.s)]]),...NAZ_SEEN.filter(e=>e[1]>=cut).map(e=>['c',e[0],e[1],IDSL.indexOf(e[2]),'n'])]};
-const R={almaty,DATA,MOP_DATA,LIMITS_DATA,LEADS_DATA,NAZ_SEEN,LEAD_ITEMS,DEAL_ITEMS,specCount,repeatCount,scanned:A.scanned,matched:A.matched};
+const LEAD_ITEMS={m:IDSL.map(i=>NAMES[i]),i:[...leads.filter(l=>l.ts>=cut).map(l=>['l',l.id,l.ts,IDSL.indexOf(l.o),cm[kOf(l.s)]]),...reLeads.filter(r=>r.ts>=cut).map(r=>['l',r.id,r.ts,IDSL.indexOf(r.o),'r']),...NAZ_SEEN.filter(e=>e[1]>=cut).map(e=>['c',e[0],e[1],IDSL.indexOf(e[2]),'n'])]};
+const R={almaty,DATA,MOP_DATA,LIMITS_DATA,LEADS_DATA,NAZ_SEEN,REP_SEEN,HIST_STATE,LEAD_ITEMS,DEAL_ITEMS,specCount,repeatCount,scanned:A.scanned,matched:A.matched};
 
 // ---- ШАГ 2 ----
 const src=OLD;let s=src;const chk={};
@@ -80,7 +109,7 @@ const same=(a,b)=>{if(a===undefined||b===undefined)return true;return JSON.strin
 const oL=getVar(src,'LIMITS_DATA'),oM=getVar(src,'MOP_DATA'),oD=getVar(src,'DATA'),oLD=getVar(src,'LEADS_DATA'),oLI=getVar(src,'LEAD_ITEMS');
 const T='Уральск';
 chk.struct=[same(oL[0],R.LIMITS_DATA[0]),same(oM[0],R.MOP_DATA[0]),same(oD,R.DATA),same(oD.spec[T],R.DATA.spec[T]),same(oLD,R.LEADS_DATA),same(oLD.today,R.LEADS_DATA.today),same(oLD.week.teams,R.LEADS_DATA.week.teams),same(oLD.week.teams[T],R.LEADS_DATA.week.teams[T]),same(oLD.week.mops[T][0],R.LEADS_DATA.week.mops[T][0]),same(oLD.periods[0],R.LEADS_DATA.periods[0]),same(oLD.week.sources[0],R.LEADS_DATA.week.sources[0]),same(oLD.week.statuses[0],R.LEADS_DATA.week.statuses[0]),same(oLI,R.LEAD_ITEMS)].every(Boolean);
-for(const [k,v] of [['LIMITS_DATA',R.LIMITS_DATA],['MOP_DATA',R.MOP_DATA],['DATA',R.DATA],['LEADS_DATA',R.LEADS_DATA],['LEAD_ITEMS',R.LEAD_ITEMS],['NAZ_SEEN',R.NAZ_SEEN],['DEAL_ITEMS',R.DEAL_ITEMS]])setVar(k,v);
+for(const [k,v] of [['LIMITS_DATA',R.LIMITS_DATA],['MOP_DATA',R.MOP_DATA],['DATA',R.DATA],['LEADS_DATA',R.LEADS_DATA],['LEAD_ITEMS',R.LEAD_ITEMS],['NAZ_SEEN',R.NAZ_SEEN],['DEAL_ITEMS',R.DEAL_ITEMS],['REP_SEEN',R.REP_SEEN],['HIST_STATE',R.HIST_STATE]])setVar(k,v);
 const dm=s.match(/\d{2}\.\d{2}\.\d{4}\s*\d{2}:\d{2}/g)||[];chk.dateMatches=dm.length;chk.oldDate=dm[0];
 s=s.replace(/\d{2}\.\d{2}\.\d{4}\s*\d{2}:\d{2}/,R.almaty);
 const cnt=(x)=>s.split(x).length-1;
@@ -100,7 +129,7 @@ const top=[...R.LIMITS_DATA].sort((a,b)=>b.contacts-a.contacts).slice(0,3).map(x
 const none=R.MOP_DATA.filter(m=>m.none>0).map(m=>m.name+' '+m.none);const over=R.MOP_DATA.filter(m=>m.overdue>0).map(m=>m.name+' '+m.overdue);
 const tot=k=>{const o=TEAMSL.map(t=>L[k].teams[t]).reduce((a,t)=>({total:a.total+t.total,good:a.good+t.good,bad:a.bad+t.bad,repeat:a.repeat+t.repeat,work:a.work+t.work,naz:a.naz+t.naz}),{total:0,good:0,bad:0,repeat:0,work:0,naz:0});return Object.values(o).join('/');};
 const tm=Object.fromEntries(TEAMSL.map(t=>[t,Object.values(L.today.teams[t]).join('/')]));
-const summary={chk,almaty:R.almaty,top,none,over,today:tot('today'),week:tot('week'),month:tot('month'),tm,spec:R.specCount,rep:R.repeatCount,scanned:R.scanned,nqExcluded:LD.nq};
+const summary={chk,almaty:R.almaty,top,none,over,today:tot('today'),week:tot('week'),month:tot('month'),tm,spec:R.specCount,rep:R.repeatCount,scanned:R.scanned,nqExcluded:LD.nq,reLeads:reLeads.length,nazSeen:NAZ_SEEN.length,histScanned:H.scanned};
 console.log(JSON.stringify(summary,null,1));
 if (!chk.ok) { console.error('ПРОВЕРКИ НЕ СОШЛИСЬ — сайт не обновлён'); process.exit(2); }
 fs.writeFileSync('index.html', s);

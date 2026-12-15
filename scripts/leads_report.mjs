@@ -18,7 +18,7 @@ const T2={'Уральск':[74614,68892,68658,80412,68432],'Костанай':[7
 const TEAM_OF={};for(const t of TEAMS)for(const i of T2[t])TEAM_OF[i]=t;
 const CCT='Колл-центр';const TEAM_OF_L={...TEAM_OF,68576:CCT,68534:CCT};const TL=[...TEAMS,CCT];
 const UPD=[68576,1122,68534,73670,68654];
-const H5=5*3600e3,D=86400e3,SH=6*3600e3;const now=new Date(Date.now()+H5);
+const H5=5*3600e3,D=86400e3,SH=6*3600e3;const now=new Date((process.env.NOW_MS?+process.env.NOW_MS:Date.now())+H5); // NOW_MS — для проверки прошлых дней
 const dayStart=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate())-H5;
 const dow=(now.getUTCDay()+6)%7;const weekStart=dayStart-dow*D;const monthStart=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1)-H5;
 const cap=dayStart+18*3600e3;
@@ -41,8 +41,36 @@ for(let i=0;i<cand.length;i+=50){const chunk=cand.slice(i,i+50);const p={};chunk
 const b=await api('batch',p);const res=(b.result&&b.result.result)||{};const err=(b.result&&b.result.result_error)||{};if(Object.keys(err).length)throw new Error('batch comments error');
 chunk.forEach((l,k)=>{if((res['c'+k]||[]).some(c=>NQ_RE.test(c.COMMENT||'')))nq.add(+l.ID);});}}
 all=all.filter(l=>!nq.has(+l.ID));
-const nm=new Map();for(const e of getVar(OLD,'NAZ_SEEN')){if(e[1]>=cut&&TEAM_OF[e[2]])nm.set(e[0],e);}
-await Promise.all(UPD.map(async u=>{let start=0,pg=0;for(;;){const j=await api('crm.item.list',{entityTypeId:3,'select[0]':'id','select[1]':'assignedById','select[2]':'updatedTime','filter[updatedBy]':u,'filter[>=updatedTime]':isoCut+'T00:00:00+05:00','order[id]':'ASC',start});const it=((j.result||{}).items)||[];for(const c of it){const id=+c.id,o=+c.assignedById;if(TEAM_OF[o])nm.set(id,[id,Date.parse(c.updatedTime),o,u]);else nm.delete(id);}pg++;if(j.next===undefined||pg>80)break;start=j.next;}}));
+// Передачи от маркетинга (Мусаева 68534, Назерке 68576) — по истории изменений Битрикса
+// (REST 3.0: crm.contact.history.list / crm.lead.history.list, поле «Ответственный»). Правило Ермека 15.12.2026.
+// Найденные передачи хранятся в index.html (NAZ_SEEN — контакты, REP_SEEN — повторные лиды, HIST_STATE.ts — до какого момента просмотрено),
+// поэтому каждый запуск запрашивает историю только за последние часы.
+const MK=[68534,68576];
+const V3=BASE.replace('/rest/','/rest/api/');
+async function v3(m,body){for(let k=0;k<8;k++){try{const r=await fetch(V3+m,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();if(j.error){if(k===7)throw new Error(m+': '+JSON.stringify(j.error).slice(0,200));await sleep(3000*(k+1));continue;}return j;}catch(e){if(k===7)throw e;await sleep(3000*(k+1));}}}
+const isoA=ms=>new Date(ms+H5).toISOString().slice(0,19)+'+05:00';
+async function histChunk(m,a,b){let out=[],page=1;for(;;){const j=await v3(m,{select:['ownerId','createdTime','authorId','newValue'],filter:[['fieldName','ASSIGNED_BY_ID'],['createdTime','>=',isoA(a)],['createdTime','<',isoA(b)]],order:{id:'ASC'},pagination:{page,limit:50}});const it=(j.result&&j.result.items)||[];out=out.concat(it.filter(x=>MK.includes(+x.authorId)));if(it.length<50)break;if(++page>200)throw new Error('history pages');}return out;}
+async function assignHist(m,fromMs,toMs){const res=[];for(let x=fromMs;x<toMs;x+=D)res.push(...await histChunk(m,x,Math.min(x+D,toMs)));return res;}
+const HIST_IDS=[...new Set(Object.keys(TEAM_OF_L).map(Number))];
+const histP=(async()=>{
+ let HS={ts:0};try{HS=getVar(OLD,'HIST_STATE')}catch(e){}
+ const seed=!!HS.ts; const histFrom=seed?Math.max(cut,HS.ts-2*3600e3):cut; const histTo=Date.now()+60e3;
+ const NAME2ID={};for(const id of HIST_IDS){const u=(((await api('user.get',{ID:id}))||{}).result||[])[0]||{};NAME2ID[[u.NAME,u.SECOND_NAME,u.LAST_NAME].filter(Boolean).join(' ')]=id;NAME2ID[[u.NAME,u.LAST_NAME].filter(Boolean).join(' ')]=id;}
+ const hc=await assignHist('crm.contact.history.list',histFrom,histTo);
+ const hl=await assignHist('crm.lead.history.list',histFrom,histTo);
+ const c=new Map(),l=new Map();
+ if(seed){for(const e of getVar(OLD,'NAZ_SEEN'))if(e[1]>=cut)c.set(e[0],e);let RS=[];try{RS=getVar(OLD,'REP_SEEN')}catch(e){}for(const e of RS)if(e[1]>=cut)l.set(e[0],e);}
+ const put=(m,id,e)=>{const pr=m.get(id);if(!pr||e[1]>=pr[1])m.set(id,e);};
+ for(const x of hc){const o=NAME2ID[x.newValue];if(!o)continue;put(c,+x.ownerId,[+x.ownerId,Date.parse(x.createdTime),o,+x.authorId]);}
+ // лиды: повторный = лиду больше 24 ч на момент передачи (новые ночные лиды передаются в течение суток)
+ const lt=[];for(const x of hl){const o=NAME2ID[x.newValue];if(!o)continue;lt.push([+x.ownerId,Date.parse(x.createdTime),o,+x.authorId]);}
+ const ids=[...new Set(lt.map(e=>e[0]))];const cr={};
+ for(let i=0;i<ids.length;i+=50){const p={};ids.slice(i,i+50).forEach((id,k)=>{p['cmd[c'+k+']']='crm.lead.get?id='+id;});const b=await api('batch',p);const rr=(b.result&&b.result.result)||{};ids.slice(i,i+50).forEach((id,k)=>{if(rr['c'+k])cr[id]=Date.parse(rr['c'+k].DATE_CREATE);});}
+ for(const e of lt){if(!(e[0] in cr))continue;if(e[1]-cr[e[0]]>=D)put(l,e[0],e);else if(l.has(e[0])&&l.get(e[0])[1]<e[1])l.delete(e[0]);}
+ return {c,l,state:{ts:histTo},scanned:[hc.length,hl.length]};})();
+const H=await histP;
+const nm=new Map([...H.c].filter(([,e])=>TEAM_OF[e[2]]));
+const reLeads=[...H.l.values()].filter(e=>TEAM_OF[e[2]]);
 const GOOD=['CONVERTED'],BAD=['JUNK','UC_FO80S4','56','23'],REP=['UC_722953'];
 const kOf=s=>GOOD.includes(s)?'good':BAD.includes(s)?'bad':REP.includes(s)?'repeat':'work';
 const per={today:dayStart-SH,week:weekStart-SH,month:monthStart-SH};
@@ -51,6 +79,7 @@ const res={};
 for(const [k,from] of Object.entries(per)){const T={};for(const t of TL)T[t]=z();
 for(const l of all){const t=TEAM_OF_L[+l.ASSIGNED_BY_ID];if(!t)continue;const ts=Date.parse(l.DATE_CREATE);if(ts<from||ts>=cap)continue;T[t].total++;T[t][kOf(l.STATUS_ID)]++;}
 for(const e of nm.values()){if(e[1]<from||e[1]>=cap)continue;const t=TEAM_OF[e[2]];T[t].naz++;T[t].total++;T[t].work++;}
+for(const e of reLeads){if(e[1]<from||e[1]>=cap)continue;const t=TEAM_OF[e[2]];T[t].total++;T[t].repeat++;}
 res[k]=T;}
 
 const row=(n,o)=>n.padEnd(11)+[o.total,o.good,o.bad,o.repeat,o.work,o.naz].map(x=>String(x).padStart(6)).join('');
@@ -59,7 +88,7 @@ const cols=['Лиды','Кач','Некач','Повт','Враб','Конт'].m
 const line='-'.repeat(11+36);
 const t1=['Отдел'.padEnd(11)+cols,line,...TL.map(x=>row(x,res.today[x])),line,row('ИТОГО',sumT(res.today))].join('\n');
 const t2=['Период'.padEnd(11)+cols,line,row('Сегодня',sumT(res.today)),row('Неделя',sumT(res.week)),row('Месяц',sumT(res.month))].join('\n');
-const msg='[B]Отчёт по лидам и контактам — '+today+'[/B]\nСегодня = '+dm(dayStart-SH)+' 18:00 – '+dm(dayStart)+' 18:00\n[CODE]'+t1+'[/CODE]\n[B]Итого по периодам[/B] (неделя с '+dm(weekStart-SH)+' 18:00, месяц с '+dm(monthStart-SH)+' 18:00)\n[CODE]'+t2+'[/CODE]\nКач — качественные, Некач — некачественные, Повт — повторные, Враб — в работе, Конт — переданные контакты (смена ответственного; входят в «Лиды» и «В работе»).';
+const msg='[B]Отчёт по лидам и контактам — '+today+'[/B]\nСегодня = '+dm(dayStart-SH)+' 18:00 – '+dm(dayStart)+' 18:00\n[CODE]'+t1+'[/CODE]\n[B]Итого по периодам[/B] (неделя с '+dm(weekStart-SH)+' 18:00, месяц с '+dm(monthStart-SH)+' 18:00)\n[CODE]'+t2+'[/CODE]\nКач — качественные, Некач — некачественные, Повт — повторные (статус «Повторный» или старый лид, переданный маркетингом), Враб — в работе, Конт — контакты, переданные маркетингом (по истории смены ответственного; входят в «Лиды» и «В работе»).';
 const S=k=>Object.values(sumT(res[k])).join('/');
 console.log(JSON.stringify({today:S('today'),week:S('week'),month:S('month')}));
 if (process.env.DRY_RUN) { console.log(msg); process.exit(0); }
