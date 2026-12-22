@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>График отпусков 2027</title>
+<meta name="claude:search" content="Календарь отпусков сотрудников на 2027 год: двенадцать месяцев сеткой, дни подсвечены по числу людей в отпуске, праздники отмечены. Нажатие на месяц открывает окно со списком сотрудников и датами отпусков. Можно отфильтровать по подразделениям и отдельным сотрудникам. Похоже на годовой планировщик отпусков.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1d1f22);--ink:light-dark(#111,#eceef1);--mute:light-dark(#62666d,#9aa0a8);--line:light-dark(#d5d7db,#2c2f34);--acc:#ff4f00;--hol:light-dark(#c1121f,#ff6b6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 48px}
+button{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<style>
+h1{font-size:clamp(30px,5vw,48px);line-height:1.05;font-weight:600;margin:0 0 6px}
+.sub{color:var(--mute);margin:0 0 18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip:focus-visible,.m:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.leg{display:flex;flex-wrap:wrap;gap:16px;align-items:center;color:var(--mute);font-size:14px;margin:6px 0 20px}
+.leg i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+.ppl{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;margin:4px 0 8px}
+.pt{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.pt label{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:32px}
+.pt .all{font-weight:600}
+.pt input{width:18px;height:18px;accent-color:var(--acc);flex:none}
+.pt summary{cursor:pointer;color:var(--mute);font-size:14px;padding:2px 0}
+.pt .pl{padding:4px 0 2px 4px}
+.pt .pl label{font-size:14px;min-height:30px}
+.pt .pl small{color:var(--mute);margin-left:auto;font-size:12px}
+</style>
+<h1>График отпусков 2027</h1>
+<p class="sub">Направление Б/У. Выберите отдел, отметьте весь отдел или отдельных сотрудников. Нажмите на месяц, чтобы увидеть, кто и когда в отпуске.</p>
+<div class="chips" id="chips"></div>
+<div class="ppl" id="ppl"></div>
+<div class="leg"><span><i style="background:color-mix(in srgb,var(--acc) 25%,var(--card))"></i>1–2 человека</span><span><i style="background:color-mix(in srgb,var(--acc) 60%,var(--card))"></i>3–5</span><span><i style="background:var(--acc)"></i>6+</span><span><b style="color:var(--hol)">12</b> праздник</span></div>
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.m{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;text-align:left;cursor:pointer;transition:transform .15s}
+.m:hover{transform:translateY(-2px);border-color:var(--acc)}
+.mh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.mh b{font-size:20px;font-weight:600}.mh span{color:var(--mute);font-size:14px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;font-size:13px;text-align:center}
+.cal .w{color:var(--mute);font-size:12px}
+.cal .d{border-radius:4px;padding:3px 0}
+.cal .h{color:var(--hol);font-weight:600}
+</style>
+<div class="grid" id="grid"></div>
+<style>
+dialog{border:0;border-radius:14px;padding:0;width:min(900px,96vw);max-height:88vh;background:var(--card);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0008}
+.dh{position:sticky;top:0;z-index:2;background:var(--card);padding:14px 18px 10px;border-bottom:1px solid var(--line)}
+.dt1{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.dh h2{margin:0;font-size:26px;font-weight:600}
+.x{border:1px solid var(--line);background:none;border-radius:8px;width:44px;height:44px;cursor:pointer;font-size:20px;flex:none}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.tools input{flex:1 1 180px;font:inherit;font-size:16px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:none;padding:0 12px;min-height:42px;cursor:pointer;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.scale{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 128px;gap:12px;font-size:12px;color:var(--mute);margin-top:8px}
+.scale .ax{position:relative;height:14px}.scale .ax span{position:absolute;transform:translateX(-50%)}
+.db{padding:0 18px 18px}
+.db h3{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;margin:16px 0 4px}
+.db h3 em{font-style:normal;color:var(--mute);font-weight:400}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block}
+.r{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 128px;gap:12px;padding:9px 0;border-top:1px solid var(--line);align-items:center}
+.r .nm{font-weight:500;line-height:1.25}.r small{display:block;color:var(--mute);font-size:13px;font-weight:400}
+.tl{position:relative;height:22px;border-radius:5px;background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.tl .hd{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--hol) 22%,transparent)}
+.tl .bar{position:absolute;top:3px;bottom:3px;border-radius:4px}
+.tl .bar.cl{border-top-left-radius:0;border-bottom-left-radius:0}.tl .bar.cr{border-top-right-radius:0;border-bottom-right-radius:0}
+.r .dd{text-align:right;font-variant-numeric:tabular-nums;font-size:14px;line-height:1.3}
+.r .dd small{font-size:12px}
+.hn{color:var(--hol)!important}
+.empty{color:var(--mute);padding:20px 0}
+@media(max-width:620px){.r,.scale{grid-template-columns:minmax(0,1fr) 112px}.r .tl{grid-column:1/-1;order:3}.scale .ax{display:none}}
+.foot{color:var(--mute);font-size:13px;margin-top:24px}
+</style>
+<dialog id="dlg"><div class="dh"><div class="dt1"><h2 id="dt"></h2><button class="x" id="close" aria-label="Закрыть">×</button></div><div class="tools"><input id="q" type="search" placeholder="Поиск по фамилии" aria-label="Поиск по фамилии"><div class="seg" id="seg"><button data-g="team" aria-pressed="true">По подразделениям</button><button data-g="date" aria-pressed="false">По датам</button></div></div><div class="scale"><span>Сотрудник</span><div class="ax" id="ax"></div><span style="text-align:right">Даты</span></div></div><div class="db" id="db"></div></dialog>
+<p class="foot">Праздники РК 2027: 1–4 и 7 января, 6–8, 13–15 и 20–24 марта, 1–3 и 7–10 мая, 5–6 июля (перенос — проект), 23–25 октября, 16–17 декабря (перенос — проект). Механики Актобе не включены.</p>
+</main>
+<script>
+{
+const DATA=[["Тасқұл И.", "Команда А", "МОП", "11.01", "20.01"], ["Тасқұл И.", "Команда А", "МОП", "12.07", "25.07"], ["Чипура З.", "Команда А", "МОП", "01.02", "14.02"], ["Чипура З.", "Команда А", "МОП", "01.09", "10.09"], ["Мийзамбаев Ж.", "Команда А", "РОП", "05.04", "18.04"], ["Мийзамбаев Ж.", "Команда А", "РОП", "16.08", "25.08"], ["Салыков А.", "Команда А", "МОП", "01.06", "14.06"], ["Салыков А.", "Команда А", "МОП", "01.12", "10.12"], ["Химаныч А.", "Команда А", "МОП", "15.06", "28.06"], ["Химаныч А.", "Команда А", "МОП", "15.11", "24.11"], ["Мамбаев Е.", "Команда В", "РОП", "13.01", "22.01"], ["Мамбаев Е.", "Команда В", "РОП", "02.08", "15.08"], ["Амантай А.", "Команда В", "МОП", "25.01", "07.02"], ["Амантай А.", "Команда В", "МОП", "21.06", "30.06"], ["Деревенских Д.", "Команда В", "МОП", "08.02", "21.02"], ["Деревенских Д.", "Команда В", "МОП", "12.07", "21.07"], ["Радченко Д.", "Команда В", "МОП", "01.04", "14.04"], ["Радченко Д.", "Команда В", "МОП", "04.10", "13.10"], ["Туркульбаев А.", "Уральск", "МОП", "11.01", "24.01"], ["Туркульбаев А.", "Уральск", "МОП", "24.05", "02.06"], ["Мажитов Т.", "Уральск", "МОП", "01.02", "14.02"], ["Мажитов Т.", "Уральск", "МОП", "12.07", "21.07"], ["Ихсанов Д.", "Уральск", "МОП", "15.02", "28.02"], ["Ихсанов Д.", "Уральск", "МОП", "02.08", "11.08"], ["Залмуканов Д.", "Уральск", "МОП", "05.04", "18.04"], ["Залмуканов Д.", "Уральск", "МОП", "06.09", "15.09"], ["Есенгарин Т.", "Уральск", "Руководитель", "08.06", "21.06"], ["Есенгарин Т.", "Уральск", "Руководитель", "01.12", "10.12"], ["Болатов А.", "Актобе", "МОП", "11.01", "20.01"], ["Болатов А.", "Актобе", "МОП", "02.08", "15.08"], ["Молдахметов Н.", "Актобе", "Лизинг", "01.02", "14.02"], ["Молдахметов Н.", "Актобе", "Лизинг", "06.10", "15.10"], ["Сулеймен А.", "Актобе", "Охрана", "01.02", "14.02"], ["Сулеймен А.", "Актобе", "Охрана", "01.09", "11.09"], ["Досниязов Д.", "Актобе", "Охрана", "01.03", "14.03"], ["Досниязов Д.", "Актобе", "Охрана", "13.11", "23.11"], ["Елюпов Е.", "Актобе", "Руководитель", "14.04", "23.04"], ["Елюпов Е.", "Актобе", "Руководитель", "01.11", "14.11"], ["Кульжанов Д.", "Актобе", "МОП", "01.04", "14.04"], ["Кульжанов Д.", "Актобе", "МОП", "15.11", "24.11"], ["Мергалиев Ш.", "Актобе", "Охрана", "01.04", "14.04"], ["Мергалиев Ш.", "Актобе", "Охрана", "01.10", "11.10"], ["Кожухарев А.", "Актобе", "Запчасти", "27.04", "10.05"], ["Кожухарев А.", "Актобе", "Запчасти", "06.09", "15.09"], ["Левицкий А.", "Актобе", "Запчасти / склад", "01.06", "14.06"], ["Левицкий А.", "Актобе", "Запчасти / склад", "16.08", "25.08"], ["Дудник Е.", "Актобе", "МОП", "14.06", "27.06"], ["Дудник Е.", "Актобе", "МОП", "06.09", "15.09"], ["Кошелева А.", "Актобе", "Офис-менеджер", "19.07", "01.08"], ["Кошелева А.", "Актобе", "Офис-менеджер", "01.12", "10.12"], ["Алексеева Е.", "Костанай", "МОП", "24.05", "06.06"], ["Алексеева Е.", "Костанай", "МОП", "15.09", "24.09"], ["Жумабеков Т.", "Костанай", "Руководитель", "12.07", "25.07"], ["Жумабеков Т.", "Костанай", "Руководитель", "01.12", "10.12"], ["Фефелов Ф.", "Костанай", "МОП", "02.08", "15.08"], ["Фефелов Ф.", "Костанай", "МОП", "01.11", "10.11"], ["Жапасов С.", "Костанай", "Стажёр", "16.08", "29.08"], ["Молдагалиев А.", "Костанай", "МОП", "01.09", "14.09"], ["Мышов В.", "Костанай", "Механик", "01.09", "14.09"], ["Мышов В.", "Костанай", "Механик", "22.10", "31.10"], ["Шарабасов А.", "Костанай", "", "15.09", "28.09"], ["Нефедова К.", "Сервис", "Аккаунт-менеджер", "01.02", "14.02"], ["Нефедова К.", "Сервис", "Аккаунт-менеджер", "23.08", "01.09"], ["Антипчук А.", "Сервис", "Менеджер по сервису", "26.04", "09.05"], ["Антипчук А.", "Сервис", "Менеджер по сервису", "25.08", "03.09"], ["Борисов А.", "Сервис", "Руководитель", "14.06", "27.06"], ["Борисов А.", "Сервис", "Руководитель", "16.08", "25.08"], ["Гавиловский Д.", "Сервис", "Менеджер", "01.07", "14.07"], ["Гавиловский Д.", "Сервис", "Менеджер", "01.10", "10.10"], ["Чернов В.", "Сервис", "Стажёр", "26.07", "08.08"], ["Чернов В.", "Сервис", "Стажёр", "01.12", "10.12"], ["Гарбар В.", "База", "Руководитель базы", "14.06", "27.06"], ["Гарбар В.", "База", "Руководитель базы", "16.08", "25.08"], ["Рощин А.", "База", "Работник выставки", "01.11", "14.11"], ["Рощин А.", "База", "Работник выставки", "13.12", "22.12"], ["Кравченко В.", "База", "Снабженец", "14.06", "27.06"], ["Кравченко В.", "База", "Снабженец", "18.10", "27.10"], ["Розбакиев А.", "База", "Автослесарь", "01.02", "14.02"], ["Розбакиев А.", "База", "Автослесарь", "27.09", "06.10"], ["Литюшкин М.", "База", "Автослесарь", "12.07", "25.07"], ["Литюшкин М.", "База", "Автослесарь", "15.11", "24.11"], ["Белозерцев Д.", "База", "Автослесарь", "20.04", "03.05"], ["Белозерцев Д.", "База", "Автослесарь", "02.08", "11.08"], ["Фасахов Р.", "База", "Автослесарь", "18.01", "31.01"], ["Фасахов Р.", "База", "Автослесарь", "07.10", "16.10"], ["Гарбар А.", "База", "Автослесарь", "02.03", "15.03"], ["Гарбар А.", "База", "Автослесарь", "17.05", "26.05"], ["Абдуллаев А.", "База", "Автослесарь", "05.04", "18.04"], ["Абдуллаев А.", "База", "Автослесарь", "01.09", "10.09"], ["Шерстюк Н.", "База", "Автослесарь", "15.02", "28.02"], ["Шерстюк Н.", "База", "Автослесарь", "31.05", "09.06"], ["Батырбаев А.", "База", "Автослесарь", "28.06", "11.07"], ["Батырбаев А.", "База", "Автослесарь", "28.10", "06.11"], ["Тураров А.", "База", "Автослесарь", "14.06", "27.06"], ["Тураров А.", "База", "Автослесарь", "18.10", "27.10"], ["Набока В.", "База", "Автослесарь", "13.09", "26.09"], ["Набока В.", "База", "Автослесарь", "13.12", "22.12"], ["Кенбаев Н.", "База", "Работник выставки", "13.09", "26.09"], ["Кенбаев Н.", "База", "Работник выставки", "01.12", "10.12"], ["Перепелица М.", "База", "Заведующий складом запасных частей", "18.01", "31.01"], ["Перепелица М.", "База", "Заведующий складом запасных частей", "28.06", "07.07"], ["Еремеев А.", "База", "Механик-моторист", "16.08", "29.08"], ["Еремеев А.", "База", "Механик-моторист", "29.11", "08.12"], ["Жунусов Е.", "Бэк-офис", "Исполнительный директор", "17.02", "26.02"], ["Жунусов Е.", "Бэк-офис", "Исполнительный директор", "16.08", "29.08"], ["Видовская М.", "Бэк-офис", "HR менеджер", "03.02", "12.02"], ["Видовская М.", "Бэк-офис", "HR менеджер", "31.08", "13.09"], ["Страшко О.", "Бэк-офис", "Менеджер по подбору и адаптации", "20.01", "29.01"], ["Страшко О.", "Бэк-офис", "Менеджер по подбору и адаптации", "16.08", "29.08"], ["Туғанбаева Н.", "Бэк-офис", "Офис-менеджер", "21.06", "04.07"], ["Туғанбаева Н.", "Бэк-офис", "Офис-менеджер", "18.10", "27.10"], ["Кыдырова М.", "Бэк-офис", "Оператор по уборке", "17.05", "30.05"], ["Кыдырова М.", "Бэк-офис", "Оператор по уборке", "21.07", "30.07"], ["Мусаева Е.", "Бэк-офис", "Маркетолог", "18.01", "27.01"], ["Мусаева Е.", "Бэк-офис", "Маркетолог", "12.07", "25.07"], ["Абибов А.", "Бэк-офис", "Менеджер по внутренней логистике", "21.01", "03.02"], ["Абибов А.", "Бэк-офис", "Менеджер по внутренней логистике", "16.08", "25.08"], ["Есжанова З.", "Бэк-офис", "Менеджер по лизингу", "11.01", "24.01"], ["Есжанова З.", "Бэк-офис", "Менеджер по лизингу", "19.07", "28.07"], ["Қурас Н.", "Бэк-офис", "Лид-менеджер", "05.04", "14.04"], ["Қурас Н.", "Бэк-офис", "Лид-менеджер", "16.08", "29.08"]];
+const MN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+const MG=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const HOL={'1.1':'Новый год','2.1':'Новый год','3.1':'Новый год','4.1':'Новый год','7.1':'Рождество','6.3':'8 марта','7.3':'8 марта','8.3':'8 марта','13.3':'День Конституции','14.3':'День Конституции','15.3':'День Конституции','20.3':'Наурыз','21.3':'Наурыз','22.3':'Наурыз','23.3':'Наурыз','24.3':'Наурыз','1.5':'1 мая','2.5':'1 мая','3.5':'1 мая','7.5':'7 и 9 мая','8.5':'7 и 9 мая','9.5':'7 и 9 мая','10.5':'7 и 9 мая','5.7':'День столицы','6.7':'День столицы','23.10':'День Республики','24.10':'День Республики','25.10':'День Республики','16.12':'День Независимости','17.12':'День Независимости'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pd=s=>{const[d,m]=s.split('.').map(Number);return new Date(2027,m-1,d)};
+const rows=DATA.map(([n,t,r,a,b])=>({n,t,r,a,b,s:pd(a),e:pd(b)}));
+const teams=[...new Set(rows.map(x=>x.t))];
+const people={};rows.forEach(x=>{const p=(people[x.t]=people[x.t]||[]);if(!p.some(y=>y.n===x.n))p.push({n:x.n,r:x.r})});
+const PAL=['#ff4f00','#0b6bcb','#1f9d55','#8e44ad','#c48a00','#d6336c','#0f8f8f','#5c6370'];const COL={};teams.forEach((t,i)=>COL[t]=PAL[i%PAL.length]);
+let cur=0,grp='team';
+let on=new Set(teams),offP=new Set();const openT=new Set();
+try{const v=JSON.parse(localStorage.getItem('vac27')||'null');if(Array.isArray(v))on=new Set(v.filter(t=>teams.includes(t)))}catch(e){}
+try{const v=JSON.parse(localStorage.getItem('vac27p')||'null');if(Array.isArray(v))offP=new Set(v)}catch(e){}
+const save=()=>{try{localStorage.setItem('vac27',JSON.stringify([...on]));localStorage.setItem('vac27p',JSON.stringify([...offP]))}catch(e){}};
+const chips=document.getElementById('chips'),ppl=document.getElementById('ppl'),grid=document.getElementById('grid'),dlg=document.getElementById('dlg');
+const fmt=d=>d.getDate()+' '+MG[d.getMonth()];
+const fd=d=>String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0');
+const days=x=>Math.round((x.e-x.s)/864e5)+1;
+function drawChips(){
+  chips.innerHTML='<button class="chip" data-t="*" aria-pressed="'+(on.size===teams.length)+'">Все</button>'+teams.map(t=>'<button class="chip" data-t="'+esc(t)+'" aria-pressed="'+on.has(t)+'"><span class="dot" style="background:'+COL[t]+';margin-right:6px"></span>'+esc(t)+'</button>').join('');
+}
+function drawPpl(){
+  const sel=teams.filter(t=>on.has(t));
+  ppl.innerHTML=sel.map(t=>{const P=people[t],k=P.filter(p=>!offP.has(p.n)).length;
+    return '<div class="pt"><label class="all"><input type="checkbox" data-team="'+esc(t)+'"'+(k===P.length?' checked':'')+'><span class="dot" style="background:'+COL[t]+'"></span>Весь отдел «'+esc(t)+'»</label>'
+    +'<details data-t="'+esc(t)+'"'+(openT.has(t)?' open':'')+'><summary>Сотрудники: '+k+' из '+P.length+'</summary><div class="pl">'
+    +P.map(p=>'<label><input type="checkbox" data-n="'+esc(p.n)+'"'+(offP.has(p.n)?'':' checked')+'>'+esc(p.n)+'<small>'+esc(p.r)+'</small></label>').join('')+'</div></details></div>'}).join('');
+  ppl.querySelectorAll('input[data-team]').forEach(i=>{const P=people[i.dataset.team],k=P.filter(p=>!offP.has(p.n)).length;i.indeterminate=k>0&&k<P.length});
+}
+function vis(){return rows.filter(x=>on.has(x.t)&&!offP.has(x.n))}
+function drawGrid(){
+  const R=vis();
+  grid.innerHTML=MN.map((name,m)=>{
+    const ms=new Date(2027,m,1),me=new Date(2027,m+1,0);
+    const inM=R.filter(x=>x.s<=me&&x.e>=ms);
+    const pc=new Set(inM.map(x=>x.n)).size;
+    let cells=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(w=>'<div class="w">'+w+'</div>').join('');
+    const off=(ms.getDay()+6)%7;cells+='<div></div>'.repeat(off);
+    for(let d=1;d<=me.getDate();d++){
+      const dt=new Date(2027,m,d),c=inM.filter(x=>x.s<=dt&&x.e>=dt).length;
+      const bg=c?(c>=6?'var(--acc)':c>=3?'color-mix(in srgb,var(--acc) 60%,var(--card))':'color-mix(in srgb,var(--acc) 25%,var(--card))'):'transparent';
+      const h=HOL[d+'.'+(m+1)];
+      cells+='<div class="d'+(h?' h':'')+'" style="background:'+bg+(c>=6?';color:#fff':'')+'" title="'+(h?esc(h)+'. ':'')+'В отпуске: '+c+'">'+d+'</div>';
+    }
+    return '<button class="m" data-m="'+m+'" aria-label="'+name+': '+pc+' человек в отпуске"><div class="mh"><b>'+name+'</b><span>'+pc+' чел.</span></div><div class="cal">'+cells+'</div></button>';
+  }).join('');
+}
+function hn(x){const s=[];for(let d=new Date(x.s);d<=x.e;d.setDate(d.getDate()+1)){const h=HOL[d.getDate()+'.'+(d.getMonth()+1)];if(h&&!s.includes(h))s.push(h)}return s}
+function open(m){cur=m;document.getElementById('q').value='';render();dlg.showModal()}
+function render(){
+  const m=cur,ms=new Date(2027,m,1),me=new Date(2027,m+1,0),N=me.getDate();
+  const q=document.getElementById('q').value.trim().toLowerCase();
+  const R=vis().filter(x=>x.s<=me&&x.e>=ms&&(!q||x.n.toLowerCase().includes(q))).sort((a,b)=>a.s-b.s||a.n.localeCompare(b.n));
+  document.getElementById('dt').textContent=MN[m]+' 2027 · '+new Set(R.map(x=>x.n)).size+' чел.';
+  document.getElementById('ax').innerHTML=[1,8,15,22,N].map(d=>'<span style="left:'+((d-.5)/N*100)+'%">'+d+'</span>').join('');
+  let hd='';for(let d=1;d<=N;d++)if(HOL[d+'.'+(m+1)])hd+='<i class="hd" style="left:'+((d-1)/N*100)+'%;width:'+(100/N)+'%"></i>';
+  const row=x=>{const a=x.s<ms?1:x.s.getDate(),b=x.e>me?N:x.e.getDate(),h=hn(x),inm=b-a+1;
+    return '<div class="r"><div class="nm">'+esc(x.n)+'<small>'+(grp==='date'?'<span class="dot" style="background:'+COL[x.t]+'"></span> '+esc(x.t)+' · ':'')+esc(x.r)+'</small></div>'
+    +'<div class="tl" title="'+fmt(x.s)+' – '+fmt(x.e)+'">'+hd+'<i class="bar'+(x.s<ms?' cl':'')+(x.e>me?' cr':'')+'" style="left:'+((a-1)/N*100)+'%;width:'+(inm/N*100)+'%;background:'+COL[x.t]+'"></i></div>'
+    +'<div class="dd"><b style="font-weight:500;white-space:nowrap">'+fd(x.s)+' – '+fd(x.e)+'</b><small>'+days(x)+' дн.'+(inm<days(x)?', в этом месяце '+inm:'')+'</small>'+(h.length?'<small class="hn">внутри: '+esc(h.join(', '))+'</small>':'')+'</div></div>'};
+  let html;
+  if(!R.length)html='<p class="empty">'+(q?'Никого не нашлось.':'В этом месяце никто не в отпуске.')+'</p>';
+  else if(grp==='date')html=R.map(row).join('');
+  else{const by={};R.forEach(x=>(by[x.t]=by[x.t]||[]).push(x));
+    html=teams.filter(t=>by[t]).map(t=>'<h3><span class="dot" style="background:'+COL[t]+'"></span>'+esc(t)+' <em>'+by[t].length+'</em></h3>'+by[t].map(row).join('')).join('')}
+  document.getElementById('db').innerHTML=html;
+}
+document.getElementById('q').addEventListener('input',render);
+document.getElementById('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;grp=b.dataset.g;
+  document.querySelectorAll('#seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
+chips.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const t=b.dataset.t;
+  if(t==='*')on=on.size===teams.length?new Set():new Set(teams);else on.has(t)?on.delete(t):on.add(t);
+  save();drawChips();drawPpl();drawGrid()});
+ppl.addEventListener('toggle',e=>{const d=e.target;if(d.tagName!=='DETAILS')return;d.open?openT.add(d.dataset.t):openT.delete(d.dataset.t)},true);
+ppl.addEventListener('change',e=>{const i=e.target;
+  if(i.dataset.team){const P=people[i.dataset.team];P.forEach(p=>i.checked?offP.delete(p.n):offP.add(p.n));if(i.checked)openT.delete(i.dataset.team);else openT.add(i.dataset.team)}
+  else if(i.dataset.n){i.checked?offP.delete(i.dataset.n):offP.add(i.dataset.n)}
+  save();drawPpl();drawGrid()});
+grid.addEventListener('click',e=>{const b=e.target.closest('.m');if(b)open(+b.dataset.m)});
+document.getElementById('close').addEventListener('click',()=>dlg.close());
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+addEventListener('claude:export',e=>e.detail.setRows('#grid',vis().map(x=>({'Сотрудник':x.n,'Подразделение':x.t,'Должность':x.r,'С':x.a,'По':x.b,'Дней':days(x)}))));
+drawChips();drawPpl();drawGrid();
+}
+</script></body></html>
