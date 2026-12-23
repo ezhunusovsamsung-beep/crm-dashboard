@@ -19,7 +19,7 @@
   +'#myWrap .bar{height:10px;border-radius:5px;background:var(--surface-2);overflow:hidden;margin:12px 0 8px}#myWrap .bar i{display:block;height:100%;border-radius:5px;background:var(--accent)}#myWrap .bar i.ok{background:var(--good)}#myWrap .bar i.no{background:var(--critical)}'
   +'#myWrap .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}#myWrap .seg button{min-height:44px;border:1px solid var(--border);border-radius:10px;background:none;font-weight:600;font-size:14px}#myWrap .seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}'
   +'#myWrap .row{display:flex;width:100%;min-height:46px;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border:0;border-top:1px solid var(--border);background:none;text-align:left;font-size:15px}#myWrap .row:disabled{cursor:default;color:inherit;opacity:1}#myWrap .row b{font-size:18px;font-variant-numeric:tabular-nums}#myWrap button.row:not(:disabled) b{color:var(--accent);text-decoration:underline;text-underline-offset:3px}#myWrap .row.in{padding-left:16px;color:var(--ink-2)}'
-  +'#myWrap .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}#myWrap .two .card{text-align:left;width:100%}#myWrap .bad .big{color:var(--critical)}#myWrap .good .big{color:var(--good)}#myWrap .lim{display:grid;grid-template-columns:1fr auto;gap:0 12px;font-size:15px;margin-top:10px}#myWrap .lim .bar{grid-column:1/-1;margin:6px 0 0;height:8px}'
+  +'#myWrap .goal{font-size:16px;font-weight:600;line-height:1.35}#myWrap .team{border-color:var(--accent);background:var(--accent-soft)}#myWrap .team .bar{background:var(--surface)}#myWrap .team.done{border-color:var(--good);background:var(--good-soft)}#myWrap .team.done .goal{color:var(--good)}#myWrap .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}#myWrap .two .card{text-align:left;width:100%}#myWrap .bad .big{color:var(--critical)}#myWrap .good .big{color:var(--good)}#myWrap .lim{display:grid;grid-template-columns:1fr auto;gap:0 12px;font-size:15px;margin-top:10px}#myWrap .lim .bar{grid-column:1/-1;margin:6px 0 0;height:8px}'
   +'#myWrap .pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}#myWrap .pick button{min-height:48px;padding:8px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);text-align:left;font-size:16px}#myWrap .grp{margin:20px 0 8px;font-weight:600;font-size:14px;color:var(--ink-2)}'
   +'#myWrap table{width:100%;min-width:0;table-layout:auto;border-collapse:collapse;font:inherit;font-size:14px}#myWrap th,#myWrap td{font-family:inherit;white-space:normal;min-width:0;text-transform:none;letter-spacing:0;padding:10px 3px;border-top:1px solid var(--border);text-align:right;font-variant-numeric:tabular-nums}#myWrap th{border:0;font-size:12px;font-weight:500;color:var(--ink-2)}#myWrap th:first-child,#myWrap td:first-child{text-align:left}#myWrap td:nth-child(2){white-space:nowrap}#myWrap td button{font-size:14px;line-height:1.2;border:0;background:none;padding:6px 0;text-align:left;color:var(--accent);font-weight:600}#myWrap tr.sum td{font-weight:700}';
   document.head.appendChild(st);
@@ -37,13 +37,21 @@
   function mopL(per,t,n){return (C.LEADS_DATA[per].mops[t]||[]).filter(function(m){return m.name===n})[0]}
 
   /* ---- части экрана ---- */
+  /* План отдела выполнен -> МОП отдела получают +15% к бонусам (правило Ермека, 23.12.2026) */
+  function bonus(t){
+    var p=tP(t);if(!p)return '';
+    var left=p.plan-p.fact,ok=p.plan>0&&left<=0,r=p.plan?p.fact/p.plan:0,old=plan.monthNo!==new Date(Date.now()+18e6).getUTCMonth()+1;
+    return '<div class="card team'+(ok?' done':'')+'"><h3>'+esc(t)+' · план отдела, '+esc(plan.month)+'</h3><div class="big">'+p.fact+' <small>из '+p.plan+' ед.</small></div>'
+      +'<div class="bar"><i class="'+(ok?'ok':'')+'" style="width:'+Math.min(100,r*100)+'%"></i></div>'
+      +'<div class="goal">'+(!p.plan?'План отдела не поставлен':ok?'План выполнен'+(left<0?', сверх плана '+(-left)+' ед':'')+'. МОП получают +15% к бонусам':'Ещё '+left+' ед. до плана, и МОП получат +15% к бонусам')+'</div>'
+      +'<div class="sub">Выполнено '+pct(p.fact,p.plan)+' · сводная таблица, '+esc(plan.updated)+(old?' · новый месяц ещё не загружен':'')+'</div></div>'}
   function pBlock(p,rank){
     if(!plan)return '';
     var now=new Date(Date.now()+18e6),old=plan.monthNo!==now.getUTCMonth()+1;
-    var h='<div class="card"><h3>Продажи, '+esc(plan.month)+'</h3>';
+    var h='<div class="card"><h3>'+(me.t==='mop'?'Мои продажи, ':'Продажи, ')+esc(plan.month)+'</h3>';
     if(!p)return h+'<div class="sub">В сводной таблице плана нет</div></div>';
     var r=p.plan?p.fact/p.plan:(p.fact?1:0),left=p.plan-p.fact;
-    return h+'<div class="big">'+p.fact+' <small>из '+p.plan+' ед.</small></div><div class="bar"><i class="'+(r>=1?'ok':'')+'" style="width:'+Math.min(100,r*100)+'%"></i></div>'
+    return h+'<div class="big">'+p.fact+' <small>'+(p.plan?'из '+p.plan+' ':'')+'ед.</small></div><div class="bar"><i class="'+(r>=1?'ok':'')+'" style="width:'+Math.min(100,r*100)+'%"></i></div>'
       +'<div class="sub">'+(p.plan?'Выполнено '+pct(p.fact,p.plan)+' · '+(left>0?'осталось '+left+' ед.':left<0?'сверх плана '+(-left)+' ед.':'план закрыт'):'План не поставлен')+(rank?' · '+rank:'')+'</div>'
       +'<div class="sub">Сводная таблица, '+esc(plan.updated)+(old?' · новый месяц ещё не загружен':'')+'</div></div>'}
   function seg(){return '<div class="seg">'+C.LEADS_DATA.periods.map(function(p){return '<button type="button" data-p="'+p.key+'" aria-pressed="'+(p.key===period)+'">'+esc(p.label)+'</button>'}).join('')+'</div>'}
@@ -71,14 +79,14 @@
   function person(t,n){
     var m=C.MOP_DATA.filter(function(x){return x.team===t&&x.name===n})[0],p=mP(t,n),rank='';
     if(p){var all=Object.keys(tP(t).mops).map(function(k){return tP(t).mops[k].fact});rank='место '+(1+all.filter(function(f){return f>p.fact}).length)+' из '+all.length+' в отделе'}
-    return pBlock(p,rank)+dBlock(m.overdue,m.none,t,n)+lBlock(mopL(period,t,n)||{total:0},t,n)+limBlock(t,n)+vBlock(t,n)}
+    return bonus(t)+pBlock(p,rank)+dBlock(m.overdue,m.none,t,n)+lBlock(mopL(period,t,n)||{total:0},t,n)+limBlock(t,n)+vBlock(t,n)}
   function table(rows,sum){
     return '<div class="card"><h3>'+(me.t==='all'&&!peek?'По отделам':'По сотрудникам')+'</h3>'+seg()+'<table><thead><tr><th></th><th>Факт / план</th><th>Лиды</th><th>Кач.</th><th>Проср.</th><th>Без дел</th></tr></thead><tbody>'
       +rows.map(function(r){return '<tr><td><button type="button" data-go="'+esc(r.go)+'">'+esc(r.n)+'</button></td><td>'+(r.p?r.p.fact+' / '+r.p.plan:'—')+'</td><td>'+r.l.total+'</td><td>'+r.l.good+'</td><td>'+r.o+'</td><td>'+r.x+'</td></tr>'}).join('')+'</tbody></table></div>'}
   function add(L,k){return L.reduce(function(a,m){return a+m[k]},0)}
   function team(t){
     var M=C.MOP_DATA.filter(function(m){return m.team===t});
-    return pBlock(tP(t))+dBlock(add(M,'overdue'),add(M,'none'),t,'')+table(M.map(function(m){return {n:m.name,go:'m|'+t+'|'+m.name,p:mP(t,m.name),l:mopL(period,t,m.name)||{total:0,good:0},o:m.overdue,x:m.none}}))}
+    return bonus(t)+dBlock(add(M,'overdue'),add(M,'none'),t,'')+table(M.map(function(m){return {n:m.name,go:'m|'+t+'|'+m.name,p:mP(t,m.name),l:mopL(period,t,m.name)||{total:0,good:0},o:m.overdue,x:m.none}}))}
   function all(){
     var T=[];C.MOP_DATA.forEach(function(m){if(T.indexOf(m.team)<0)T.push(m.team)});
     var s=plan&&{plan:0,fact:0};if(s)T.forEach(function(t){if(tP(t)){s.plan+=tP(t).plan;s.fact+=tP(t).fact}});
