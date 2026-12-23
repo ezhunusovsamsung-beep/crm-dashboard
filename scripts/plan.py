@@ -3,7 +3,6 @@
 Запуск: python3 scripts/plan.py <сводная.xlsx>   (из корня репозитория)
 В plan.json — ТОЛЬКО единицы. Суммы, бонусы и клиентов не добавлять: сайт открыт всем по ссылке.
 Маржа отделов — в gm.json, каждая запись зашифрована открытым ключом отдела и директора (gmkeys.json), открывается кодом.
-Расходы филиалов передаются через переменную GM_COSTS='{"Актобе": N, ...}', в репозиторий их не писать.
 Факт МОП = сумма столбца «Факт» по строкам с его именем. Если не сходится с вкладкой «даш борд» — файл не меняется."""
 import os, sys, json, re, base64, datetime
 import openpyxl
@@ -54,7 +53,6 @@ def main(path):
         sys.exit(f'Не понял месяц верхнего блока: {top.name}')
     dash = {str(d.cell(r, 1).value or '').strip(): (num(d.cell(r, 2).value), num(d.cell(r, 3).value)) for r in range(r0 + 1, r1 + 1)}
     teams, errors, gm = {}, [], {}
-    costs = json.loads(os.environ.get('GM_COSTS', '{}'))
     for tab, team in TABS.items():
         w = wb[tab]
         who = WHO[team]
@@ -86,7 +84,7 @@ def main(path):
         if 'GM ' + team not in dash:
             errors.append(f'{team}: в «даш борде» нет строки GM {team}')
         gp, g = dash.get('GM ' + team, (0, 0))
-        gm[team] = {'p': round(gp), 'g': round(g), 'c': costs.get(team, 0)}
+        gm[team] = {'p': round(gp), 'g': round(g)}
         plan, fact = dash.get(team, (None, None))
         s = sum(m['fact'] for m in mops.values()); p = sum(m['plan'] for m in mops.values())
         if s != fact:
@@ -100,14 +98,11 @@ def main(path):
     now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5)))
     out = {'month': month, 'monthNo': MONTHS.index(month) + 1, 'updated': now.strftime('%d.%m %H:%M'), 'teams': teams}
     json.dump(out, open('plan.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-    if set(costs) != {'Актобе', 'Уральск', 'Костанай'}:
-        print('GM_COSTS не передан — gm.json не обновлён', file=sys.stderr)
-    else:
-        keys = json.load(open('gmkeys.json', encoding='utf-8'))['keys']
-        json.dump({'month': month, 'updated': out['updated'], 'teams': {t: {'own': seal(keys, t, v), 'all': seal(keys, 'all', v)} for t, v in gm.items()}},
-                  open('gm.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-        if os.environ.get('GM_SHOW'):
-            print(gm)
+    keys = json.load(open('gmkeys.json', encoding='utf-8'))['keys']
+    json.dump({'month': month, 'updated': out['updated'], 'teams': {t: {'own': seal(keys, t, v), 'all': seal(keys, 'all', v)} for t, v in gm.items()}},
+              open('gm.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    if os.environ.get('GM_SHOW'):
+        print(gm)
     print(month, {t: (v['plan'], v['fact']) for t, v in teams.items()}, 'всего', sum(v['fact'] for v in teams.values()), 'из', sum(v['plan'] for v in teams.values()))
 
 

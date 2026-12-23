@@ -73,16 +73,16 @@
     .then(function(o){gopen={};gopen[w]=o;try{localStorage.setItem(GK,JSON.stringify({w:w,c:raw}))}catch(e){}},function(){gerr=quiet?'':'Неверный код';if(quiet)try{localStorage.removeItem(GK)}catch(e){}})
     .then(function(){gbusy=false;draw()})}
   function gAuto(){if(!gm||!gkeys||gopen[gwho()])return;var v=null;try{v=JSON.parse(localStorage.getItem(GK)||'null')}catch(e){}if(v&&v.w===gwho())gUnlock(v.c,true)}
-  function gRow(t,x){var net=x.g-x.c,left=x.p-net,rr=x.p?net/x.p:0;
-    return '<div class="big">'+money(net)+' <small>из '+money(x.p)+'</small></div><div class="bar"><i class="'+(left<=0?'ok':'')+'" style="width:'+Math.max(0,Math.min(100,rr*100))+'%"></i></div>'
-      +'<div class="sub">'+(left>0?'Осталось '+money(left):'План выполнен')+' · '+Math.round(rr*100)+'%</div>'+(x.c?'<div class="sub">Маржа '+money(x.g)+' минус расходы филиала '+money(x.c)+'</div>':'')}
+  function gRow(t,x){var left=x.p-x.g,rr=x.p?x.g/x.p:0;
+    return '<div class="big">'+money(x.g)+' <small>из '+money(x.p)+'</small></div><div class="bar"><i class="'+(left<=0?'ok':'')+'" style="width:'+Math.max(0,Math.min(100,rr*100))+'%"></i></div>'
+      +'<div class="sub">'+(left>0?'Осталось '+money(left):'План выполнен, сверх плана '+money(-left))+' · '+Math.round(rr*100)+'%</div>'}
   function gBlock(t){
     var w=gwho();if(!w||!gm||!gkeys)return '';
     var h='<div class="card"><h3>План по марже, '+esc(gm.month)+'</h3>',o=gopen[w];
     if(!o)return h+'<form class="code"><input name="c" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Код руководителя" aria-label="Код руководителя"><button type="submit"'+(gbusy?' disabled':'')+'>'+(gbusy?'Проверяю…':'Открыть')+'</button></form><div class="sub'+(gerr?' er':'')+'">'+(gerr||'Код вводится один раз. МОП маржу не видят')+'</div></div>';
-    var f='<div class="sub">Сводная таблица, '+esc(gm.updated)+'</div></div>';
+    var f='<div class="sub" style="margin-top:8px">Сводная, лист «даш борд», '+esc(gm.updated)+'</div></div>';
     if(t)return h+gRow(t,o[t])+f;
-    return h+'<table><thead><tr><th></th><th>Факт</th><th>План</th><th>%</th></tr></thead><tbody>'+Object.keys(o).map(function(t){var x=o[t],n=x.g-x.c;return '<tr><td>'+esc(t)+'</td><td>'+money(n)+'</td><td>'+money(x.p)+'</td><td>'+(x.p?Math.round(n/x.p*100):0)+'%</td></tr>'}).join('')+'</tbody></table><div class="sub" style="margin-top:8px">У филиалов факт уже минус расходы</div>'+f}
+    return h+'<table><thead><tr><th></th><th>Факт</th><th>План</th><th>%</th></tr></thead><tbody>'+Object.keys(o).map(function(t){var x=o[t];return '<tr><td>'+esc(t)+'</td><td>'+money(x.g)+'</td><td>'+money(x.p)+'</td><td>'+(x.p?Math.round(x.g/x.p*100):0)+'%</td></tr>'}).join('')+'</tbody></table>'+f}
 
   /* Общий дашборд: продажи и KPI по отделам, сразу после верхних карточек */
   var mainOpen={};
