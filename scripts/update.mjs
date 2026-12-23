@@ -74,9 +74,7 @@ const histP=(async()=>{
  return {c,l,state:{ts:histTo},scanned:[hc.length,hl.length]};})();
 const [deals,A,lim,LD,H]=await Promise.all([dealsP,actsP,limP,leadsP,histP]);
 const NAZ_SEEN=[...H.c.values()].filter(e=>TEAM_OF[e[2]]).sort((a,b)=>a[0]-b[0]);
-// Правило Ермека (23.12.2026): просрочено = срок дела прошёл к моменту среза (звонок на 10:40, срез в 11:00 — уже просрочен).
-const nowMs=now.getTime()-H5;
-const bucket=ts=>ts===undefined?'none':ts<nowMs?'overdue':ts<dayStart+D?'today':ts<nextMon?'week':ts<laterFrom?'nextWeek':'later';
+const bucket=ts=>ts===undefined?'none':ts<dayStart?'overdue':ts<dayStart+D?'today':ts<nextMon?'week':ts<laterFrom?'nextWeek':'later';
 const mk=()=>({overdue:0,today:0,week:0,nextWeek:0,later:0,none:0});
 const DATA={spec:{},repeat:{}};for(const t of TEAMS){DATA.spec[t]=mk();DATA.repeat[t]=mk();}
 const mopAgg={};IDS.forEach(i=>mopAgg[i]={overdue:0,none:0,deals:0});
