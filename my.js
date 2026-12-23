@@ -56,7 +56,7 @@
       +'<div class="sub">Сводная таблица, '+esc(plan.updated)+(old?' · новый месяц ещё не загружен':'')+'</div></div>'}
   /* KPI из Power BI: [факт, план] */
   function kBlock(t,n){
-    var T=kpi&&kpi.teams[t],k=T&&(n?T.mops[n]:T.total);if(!k)return '';
+    var T=kpi&&kpi.teams[t],k=T&&(n?T.mops[n]:T.total);if(!k||!(k.calls[1]||k.visits[1]||k.cat[1]))return '';
     return '<div class="card"><h3>'+(n?(me.t==='mop'?'Мой KPI':'KPI'):'KPI отдела')+'</h3>'+[['calls','Звонки'],['visits','Выезды'],['cat','Единицы по категории']].filter(function(a){return k[a[0]][1]>0}).map(function(a){
       var f=k[a[0]][0],p=k[a[0]][1],left=p-f;
       return '<div class="lim"><span>'+a[1]+' <b>'+f+'</b> из '+p+'</span><span class="left'+(left>0?'':' ok')+'">'+(left>0?'ещё '+left:'выполнено')+'</span><div class="bar"><i class="'+(left>0?'':'ok')+'" style="width:'+Math.min(100,f/p*100)+'%"></i></div></div>'}).join('')
