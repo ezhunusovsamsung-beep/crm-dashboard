@@ -3,7 +3,7 @@
    Это удобство, а не защита: выбрать можно любое имя. */
 (function(){
   if(!window.CRM||!document.querySelector('.topnav'))return;
-  var C=window.CRM,K='crmMe',nav=document.querySelector('.topnav'),plan=null,kpi=null,vac=null,period='today',peek=null,app=false;
+  var C=window.CRM,K='crmMe',nav=document.querySelector('.topnav'),plan=null,kpi=null,vac=null,gm=null,gkeys=null,gopen={},gerr='',gbusy=false,period='today',peek=null,app=false;
   var me=null;try{me=JSON.parse(localStorage.getItem(K)||'null')}catch(e){}
   if(me&&me.t==='mop'&&!C.MOP_DATA.some(function(m){return m.team===me.team&&m.name===me.name}))me=null;
   var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})};
@@ -20,7 +20,7 @@
   +'#myWrap .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}#myWrap .seg button{min-height:44px;border:1px solid var(--border);border-radius:10px;background:none;font-weight:600;font-size:14px}#myWrap .seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}'
   +'#myWrap .row{display:flex;width:100%;min-height:46px;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border:0;border-top:1px solid var(--border);background:none;text-align:left;font-size:15px}#myWrap .row:disabled{cursor:default;color:inherit;opacity:1}#myWrap .row b{font-size:18px;font-variant-numeric:tabular-nums}#myWrap button.row:not(:disabled) b{color:var(--accent);text-decoration:underline;text-underline-offset:3px}#myWrap .row.in{padding-left:16px;color:var(--ink-2)}'
   +'#myWrap .goal{font-size:16px;font-weight:600;line-height:1.35}#myWrap .team{border-color:var(--accent);background:var(--accent-soft)}#myWrap .team .bar{background:var(--surface)}#myWrap .team.done{border-color:var(--good);background:var(--good-soft)}#myWrap .team.done .goal{color:var(--good)}#myWrap .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}#myWrap .two .card{text-align:left;width:100%}#myWrap .bad .big{color:var(--critical)}#myWrap .good .big{color:var(--good)}#myWrap .lim{display:grid;grid-template-columns:1fr auto;gap:0 12px;font-size:15px;margin-top:10px}#myWrap .lim .bar{grid-column:1/-1;margin:6px 0 0;height:8px}'
-  +'#myWrap .left{font-weight:700}#myWrap .left.ok{color:var(--good)}#myWrap .pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}#myWrap .pick button{min-height:48px;padding:8px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);text-align:left;font-size:16px}#myWrap .grp{margin:20px 0 8px;font-weight:600;font-size:14px;color:var(--ink-2)}'
+  +'#myWrap .left{font-weight:700}#myWrap .left.ok{color:var(--good)}#myWrap .code{display:flex;gap:8px;margin-bottom:8px}#myWrap .code input{flex:1;min-width:0;min-height:46px;font:inherit;font-size:16px;letter-spacing:.06em;padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--ink)}#myWrap .code button{min-height:46px;padding:8px 16px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-weight:600}#myWrap .er{color:var(--critical)}#planSec table{min-width:0;width:100%;font-size:13px}#planSec th,#planSec td{font-family:inherit;padding:10px 8px;text-align:right;white-space:nowrap;text-transform:none;letter-spacing:0}#planSec th{font-size:12px;font-weight:500}#planSec th:first-child,#planSec td:first-child{text-align:left;white-space:normal}#planSec button{font:inherit;font-weight:600;color:var(--ink);border:0;background:none;padding:6px 0;text-align:left;cursor:pointer}#planSec .in{padding-left:22px;color:var(--ink-2)}#planSec .z{color:var(--ink-3)}#planSec .tt td{font-weight:700;border-bottom:0}#planSec .ok b{color:var(--good)}#planSec .mb{display:block;height:4px;border-radius:2px;background:var(--surface-2);margin-top:5px;overflow:hidden}#planSec .mb i{display:block;height:100%;background:var(--accent)}#planSec .ok .mb i{background:var(--good)}@media(max-width:480px){#planSec th,#planSec td{padding:9px 4px;font-size:12px}#planSec .in{padding-left:12px}}#myWrap .pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}#myWrap .pick button{min-height:48px;padding:8px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);text-align:left;font-size:16px}#myWrap .grp{margin:20px 0 8px;font-weight:600;font-size:14px;color:var(--ink-2)}'
   +'#myWrap table{width:100%;min-width:0;table-layout:auto;border-collapse:collapse;font:inherit;font-size:14px}#myWrap th,#myWrap td{font-family:inherit;white-space:normal;min-width:0;text-transform:none;letter-spacing:0;padding:10px 3px;border-top:1px solid var(--border);text-align:right;font-variant-numeric:tabular-nums}#myWrap th{border:0;font-size:12px;font-weight:500;color:var(--ink-2)}#myWrap th:first-child,#myWrap td:first-child{text-align:left}#myWrap td:nth-child(2){white-space:nowrap}#myWrap td button{font-size:14px;line-height:1.2;border:0;background:none;padding:6px 0;text-align:left;color:var(--accent);font-weight:600}#myWrap tr.sum td{font-weight:700}';
   document.head.appendChild(st);
 
@@ -61,6 +61,44 @@
       var f=k[a[0]][0],p=k[a[0]][1],left=p-f;
       return '<div class="lim"><span>'+a[1]+' <b>'+f+'</b> из '+p+'</span><span class="left'+(left>0?'':' ok')+'">'+(left>0?'ещё '+left:'выполнено')+'</span><div class="bar"><i class="'+(left>0?'':'ok')+'" style="width:'+Math.min(100,f/p*100)+'%"></i></div></div>'}).join('')
       +'<div class="sub" style="margin-top:12px">По данным BI на '+esc(kpi.updated)+'. Звонки: исходящие, уникальные, дольше 30 секунд</div></div>'}
+  /* Маржа отдела: только РОП/ДФ (свой отдел) и директор. gm.json зашифрован, открывается кодом. */
+  var GK='crmGm',b64=function(x){return Uint8Array.from(atob(x),function(c){return c.charCodeAt(0)})},money=function(v){return (v<0?'−':'')+String(Math.abs(v)).replace(/\B(?=(\d{3})+$)/g,'\u00a0')+'\u00a0$'};
+  function gwho(){return me&&(me.t==='head'?me.team:me.t==='all'?'all':null)}
+  function gUnlock(code,quiet){
+    var w=gwho(),k=w&&gkeys&&gkeys.keys[w],raw=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!k||!gm||!raw||gbusy)return;
+    gbusy=true;gerr='';if(!quiet)draw();var S=crypto.subtle;
+    S.importKey('raw',new TextEncoder().encode(raw),'PBKDF2',false,['deriveKey']).then(function(m){return S.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b64(k.salt),iterations:gkeys.iter},m,{name:'AES-GCM',length:256},false,['decrypt'])})
+    .then(function(a){return S.decrypt({name:'AES-GCM',iv:b64(k.iv)},a,b64(k.priv))}).then(function(p){return S.importKey('pkcs8',p,{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt'])})
+    .then(function(p){var T=Object.keys(gm.teams).filter(function(t){return w==='all'||t===w});return Promise.all(T.map(function(t){return S.decrypt({name:'RSA-OAEP'},p,b64(gm.teams[t][w==='all'?'all':'own']))})).then(function(R){var o={};T.forEach(function(t,i){o[t]=JSON.parse(new TextDecoder().decode(R[i]))});return o})})
+    .then(function(o){gopen={};gopen[w]=o;try{localStorage.setItem(GK,JSON.stringify({w:w,c:raw}))}catch(e){}},function(){gerr=quiet?'':'Неверный код';if(quiet)try{localStorage.removeItem(GK)}catch(e){}})
+    .then(function(){gbusy=false;draw()})}
+  function gAuto(){if(!gm||!gkeys||gopen[gwho()])return;var v=null;try{v=JSON.parse(localStorage.getItem(GK)||'null')}catch(e){}if(v&&v.w===gwho())gUnlock(v.c,true)}
+  function gRow(t,x){var net=x.g-x.c,left=x.p-net,rr=x.p?net/x.p:0;
+    return '<div class="big">'+money(net)+' <small>из '+money(x.p)+'</small></div><div class="bar"><i class="'+(left<=0?'ok':'')+'" style="width:'+Math.max(0,Math.min(100,rr*100))+'%"></i></div>'
+      +'<div class="sub">'+(left>0?'Осталось '+money(left):'План выполнен')+' · '+Math.round(rr*100)+'%</div>'+(x.c?'<div class="sub">Маржа '+money(x.g)+' минус расходы филиала '+money(x.c)+'</div>':'')}
+  function gBlock(t){
+    var w=gwho();if(!w||!gm||!gkeys)return '';
+    var h='<div class="card"><h3>План по марже, '+esc(gm.month)+'</h3>',o=gopen[w];
+    if(!o)return h+'<form class="code"><input name="c" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Код руководителя" aria-label="Код руководителя"><button type="submit"'+(gbusy?' disabled':'')+'>'+(gbusy?'Проверяю…':'Открыть')+'</button></form><div class="sub'+(gerr?' er':'')+'">'+(gerr||'Код вводится один раз. МОП маржу не видят')+'</div></div>';
+    var f='<div class="sub">Сводная таблица, '+esc(gm.updated)+'</div></div>';
+    if(t)return h+gRow(t,o[t])+f;
+    return h+'<table><thead><tr><th></th><th>Факт</th><th>План</th><th>%</th></tr></thead><tbody>'+Object.keys(o).map(function(t){var x=o[t],n=x.g-x.c;return '<tr><td>'+esc(t)+'</td><td>'+money(n)+'</td><td>'+money(x.p)+'</td><td>'+(x.p?Math.round(n/x.p*100):0)+'%</td></tr>'}).join('')+'</tbody></table><div class="sub" style="margin-top:8px">У филиалов факт уже минус расходы</div>'+f}
+
+  /* Общий дашборд: продажи и KPI по отделам, сразу после верхних карточек */
+  var mainOpen={};
+  function drawMain(){
+    var g=document.getElementById('kpiGrid');if(!g||!plan)return;
+    var x=document.getElementById('planSec');if(!x){x=document.createElement('div');x.className='section';x.id='planSec';g.parentNode.insertBefore(x,g.nextSibling);
+      x.addEventListener('click',function(e){var b=e.target.closest('button[data-t]');if(b){mainOpen[b.dataset.t]=!mainOpen[b.dataset.t];drawMain()}})}
+    var T=[];C.MOP_DATA.forEach(function(m){if(T.indexOf(m.team)<0)T.push(m.team)});
+    function cell(f,p){if(!p&&!f)return '<td class="z">—</td>';var c=p?(f>=p?'ok':''):'';return '<td class="'+c+'"><b>'+f+'</b>'+(p?' / '+p:'')+(p?'<span class="mb"><i style="width:'+Math.min(100,f/p*100)+'%"></i></span>':'')+'</td>'}
+    function cells(p,k){return cell(p?p.fact:0,p?p.plan:0)+['calls','visits','cat'].map(function(a){return k?cell(k[a][0],k[a][1]):'<td class="z">—</td>'}).join('')}
+    var S={plan:0,fact:0},Q={calls:[0,0],visits:[0,0],cat:[0,0]},rows=T.map(function(t){
+      var p=tP(t),K=kpi&&kpi.teams[t];if(p){S.plan+=p.plan;S.fact+=p.fact}if(K)Object.keys(Q).forEach(function(a){Q[a][0]+=K.total[a][0];Q[a][1]+=K.total[a][1]});
+      var h='<tr class="tm"><td><button type="button" data-t="'+esc(t)+'" aria-expanded="'+!!mainOpen[t]+'">'+(mainOpen[t]?'▾ ':'▸ ')+esc(t)+'</button></td>'+cells(p,K&&K.total)+'</tr>';
+      if(mainOpen[t])C.MOP_DATA.forEach(function(m){if(m.team!==t)return;var a=mP(t,m.name),k=K&&K.mops[m.name];if(a||k)h+='<tr><td class="in">'+esc(m.name)+'</td>'+cells(a,k)+'</tr>'});return h}).join('');
+    x.innerHTML='<div class="section-head"><h2>Продажи и KPI по отделам, '+esc(plan.month)+'</h2><p>Факт / план. Нажми на отдел, чтобы раскрыть МОП. Единицы — сводная таблица на '+esc(plan.updated)+(kpi?', KPI — BI на '+esc(kpi.updated):'')+'.</p></div><div class="table-wrap"><table><thead><tr><th>Отдел</th><th>Единицы</th><th>Звонки</th><th>Выезды</th><th>Катег.</th></tr></thead><tbody>'+rows
+      +'<tr class="tt"><td>Итого</td>'+cells(S,kpi&&Q)+'</tr></tbody></table></div>'}
   function seg(){return '<div class="seg">'+C.LEADS_DATA.periods.map(function(p){return '<button type="button" data-p="'+p.key+'" aria-pressed="'+(p.key===period)+'">'+esc(p.label)+'</button>'}).join('')+'</div>'}
   function lBlock(o,t,n){
     var per=C.LEADS_DATA.periods.filter(function(p){return p.key===period})[0];
@@ -93,11 +131,11 @@
   function add(L,k){return L.reduce(function(a,m){return a+m[k]},0)}
   function team(t){
     var M=C.MOP_DATA.filter(function(m){return m.team===t});
-    return bonus(t)+kBlock(t,'')+dBlock(add(M,'overdue'),add(M,'none'),t,'')+table(M.map(function(m){return {n:m.name,go:'m|'+t+'|'+m.name,p:mP(t,m.name),l:mopL(period,t,m.name)||{total:0,good:0},o:m.overdue,x:m.none}}))}
+    return bonus(t)+gBlock(t)+kBlock(t,'')+dBlock(add(M,'overdue'),add(M,'none'),t,'')+table(M.map(function(m){return {n:m.name,go:'m|'+t+'|'+m.name,p:mP(t,m.name),l:mopL(period,t,m.name)||{total:0,good:0},o:m.overdue,x:m.none}}))}
   function all(){
     var T=[];C.MOP_DATA.forEach(function(m){if(T.indexOf(m.team)<0)T.push(m.team)});
     var s=plan&&{plan:0,fact:0};if(s)T.forEach(function(t){if(tP(t)){s.plan+=tP(t).plan;s.fact+=tP(t).fact}});
-    return pBlock(s)+dBlock(add(C.MOP_DATA,'overdue'),add(C.MOP_DATA,'none'),'','')+table(T.map(function(t){var M=C.MOP_DATA.filter(function(m){return m.team===t});return {n:t,go:'t|'+t,p:tP(t),l:sumT(period,t),o:add(M,'overdue'),x:add(M,'none')}}))}
+    return pBlock(s)+gBlock('')+dBlock(add(C.MOP_DATA,'overdue'),add(C.MOP_DATA,'none'),'','')+table(T.map(function(t){var M=C.MOP_DATA.filter(function(m){return m.team===t});return {n:t,go:'t|'+t,p:tP(t),l:sumT(period,t),o:add(M,'overdue'),x:add(M,'none')}}))}
 
   function choose(){
     var h='<div class="top"><div><h2>Кто ты?</h2><div class="sub">Выбери себя один раз, дальше здесь будут твои показатели</div></div></div>',t='';
@@ -108,6 +146,7 @@
     if(!document.body.classList.contains('me'))return;
     if(app&&(!me||me.t==='view')){box.innerHTML='<div class="card"><h3>Сотрудник не выбран</h3><div class="sub">Нажми на полоску вверху экрана и выбери себя, здесь появятся твои показатели</div></div>';return}
     if(!me){box.innerHTML=choose();return}
+    gAuto();
     var v=peek||me,title=v.t==='mop'||v.t==='staff'?v.name:v.t==='head'?v.team:'Все отделы',date=(document.querySelector('.header .date')||{}).textContent||'';
     box.innerHTML='<div class="top"><div><h2>'+esc(title)+'</h2><div class="sub">'+(v.t==='mop'||v.t==='staff'?esc(v.team)+' · ':'')+'срез '+esc(date)+'</div></div>'+(app&&!peek?'':'<button type="button" class="chg" data-x="'+(peek?'back':'who')+'">'+(peek?'← Назад':'Сменить')+'</button>')+'</div>'
       +(v.t==='staff'?vBlock(v.team,v.name):v.t==='mop'?person(v.team,v.name):v.t==='head'?team(v.team):all())}
@@ -129,8 +168,10 @@
     else if(D.k){var c=b.closest('.card');window.openLeadList(D.k,c.dataset.t,c.dataset.m,period)}
   });
 
-  fetch('plan.json?t='+Date.now()).then(function(r){return r.ok?r.json():null}).then(function(j){plan=j;draw()}).catch(function(){});
-  fetch('kpi.json?t='+Date.now()).then(function(r){return r.ok?r.json():null}).then(function(j){kpi=j;draw()}).catch(function(){});
+  box.addEventListener('submit',function(e){e.preventDefault();gUnlock(e.target.elements.c.value)});
+  Promise.all(['gm.json','gmkeys.json'].map(function(f){return fetch(f+'?t='+Date.now()).then(function(r){return r.ok?r.json():null})})).then(function(a){gm=a[0];gkeys=a[1];draw()}).catch(function(){});
+  fetch('plan.json?t='+Date.now()).then(function(r){return r.ok?r.json():null}).then(function(j){plan=j;drawMain();draw()}).catch(function(){});
+  fetch('kpi.json?t='+Date.now()).then(function(r){return r.ok?r.json():null}).then(function(j){kpi=j;drawMain();draw()}).catch(function(){});
   fetch('vacation.html').then(function(r){return r.ok?r.text():''}).then(function(h){
     var m=/const DATA=(\[\[.*?\]\]);/.exec(h),y=/new Date\((\d{4}),m-1/.exec(h);if(m&&y){vac={rows:JSON.parse(m[1]),y:+y[1]};draw()}}).catch(function(){});
 })();
