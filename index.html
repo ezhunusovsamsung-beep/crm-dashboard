@@ -1,4 +1,4 @@
-<script src="pin.js" charset="utf-8"></script><title>Аудит команд CRM</title>
+<script src="pin.js" charset="utf-8"></script><script src="my.js" charset="utf-8" defer></script><title>Аудит команд CRM</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1E2429">
 
@@ -786,6 +786,7 @@ html+='</tbody>';el.innerHTML=html;accBind(el,open,'limToggleAll',renderLimitsTa
   renderRankTable();
   renderRateCharts();
   renderTable();
+  window.CRM={MOP_DATA:MOP_DATA,LEADS_DATA:LEADS_DATA,LIMITS_DATA:LIMITS_DATA,LIMIT_CAPS:LIMIT_CAPS};
 })();
 
 if("serviceWorker" in navigator){
