@@ -1,9 +1,9 @@
-/* Вкладка «Мои показатели»: человек один раз выбирает себя и видит свои цифры.
+/* Вкладка «Мои показатели»: в приложении человек уже выбран при входе (crmSetMe), в браузере выбирает себя один раз.
    Данные те же, что в общем дашборде (window.CRM), план/факт — plan.json, отпуск — vacation.html.
    Это удобство, а не защита: выбрать можно любое имя. */
 (function(){
   if(!window.CRM||!document.querySelector('.topnav'))return;
-  var C=window.CRM,K='crmMe',nav=document.querySelector('.topnav'),plan=null,vac=null,period='today',peek=null;
+  var C=window.CRM,K='crmMe',nav=document.querySelector('.topnav'),plan=null,vac=null,period='today',peek=null,app=false;
   var me=null;try{me=JSON.parse(localStorage.getItem(K)||'null')}catch(e){}
   if(me&&me.t==='mop'&&!C.MOP_DATA.some(function(m){return m.team===me.team&&m.name===me.name}))me=null;
   var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})};
@@ -32,7 +32,7 @@
   b3.addEventListener('click',function(){document.body.classList.remove('vac');document.body.classList.add('me');peek=null;draw();window.scrollTo(0,0)});
 
   function norm(s){var a='қңғүұөәіһё',b='кнгууоаихе';return s.toLowerCase().split('').map(function(c){var i=a.indexOf(c);return i<0?c:b[i]}).join('').trim().split(/\s+/)}
-  function same(full,v){var f=norm(full),x=norm(v);return f.length>1&&x.length>1&&f[f.length-1]===x[0]&&f[0][0]===x[1][0]}
+  function same(full,v){var f=norm(full),x=norm(v);return full===v||f.length>1&&x.length>1&&f[f.length-1]===x[0]&&f[0][0]===x[1][0]}
   function sumT(per,t){return C.LEADS_DATA[per].teams[t]}
   function mopL(per,t,n){return (C.LEADS_DATA[per].mops[t]||[]).filter(function(m){return m.name===n})[0]}
 
@@ -91,12 +91,18 @@
 
   function draw(){
     if(!document.body.classList.contains('me'))return;
+    if(app&&(!me||me.t==='view')){box.innerHTML='<div class="card"><h3>Сотрудник не выбран</h3><div class="sub">Нажми на полоску вверху экрана и выбери себя, здесь появятся твои показатели</div></div>';return}
     if(!me){box.innerHTML=choose();return}
-    var v=peek||me,title=v.t==='mop'?v.name:v.t==='head'?v.team:'Все отделы',date=(document.querySelector('.header .date')||{}).textContent||'';
-    box.innerHTML='<div class="top"><div><h2>'+esc(title)+'</h2><div class="sub">'+(v.t==='mop'?esc(v.team)+' · ':'')+'срез '+esc(date)+'</div></div><button type="button" class="chg" data-x="'+(peek?'back':'who')+'">'+(peek?'← Назад':'Сменить')+'</button></div>'
-      +(v.t==='mop'?person(v.team,v.name):v.t==='head'?team(v.team):all())}
+    var v=peek||me,title=v.t==='mop'||v.t==='staff'?v.name:v.t==='head'?v.team:'Все отделы',date=(document.querySelector('.header .date')||{}).textContent||'';
+    box.innerHTML='<div class="top"><div><h2>'+esc(title)+'</h2><div class="sub">'+(v.t==='mop'||v.t==='staff'?esc(v.team)+' · ':'')+'срез '+esc(date)+'</div></div>'+(app&&!peek?'':'<button type="button" class="chg" data-x="'+(peek?'back':'who')+'">'+(peek?'← Назад':'Сменить')+'</button>')+'</div>'
+      +(v.t==='staff'?vBlock(v.team,v.name):v.t==='mop'?person(v.team,v.name):v.t==='head'?team(v.team):all())}
 
   var stack=[];
+  /* Вызывает приложение «Аудит CRM» (1.4+): кто выбран при входе. t: mop | head | all | staff | view */
+  window.crmSetMe=function(o){
+    if(o.t==='mop'&&!C.MOP_DATA.some(function(m){return m.team===o.team&&m.name===o.name}))o={t:'view'};
+    var s=JSON.stringify(o);if(app&&s===JSON.stringify(me))return;
+    app=true;me=o;peek=null;stack=[];try{localStorage.setItem(K,s)}catch(e){}draw()};
   box.addEventListener('click',function(e){
     var b=e.target.closest('button');if(!b||b.disabled)return;var D=b.dataset;
     if(D.me!==undefined){var a=D.me.split('|');me={t:a[0],team:a[1],name:a[2]};try{localStorage.setItem(K,JSON.stringify(me))}catch(x){}peek=null;stack=[];draw();window.scrollTo(0,0)}
