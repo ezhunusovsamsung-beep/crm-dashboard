@@ -82,15 +82,11 @@ def main(path):
             n = w.cell(r, pc - 1).value
             if n and not norm(n).startswith('общ'):
                 put(n, 'plan', num(w.cell(r, pc).value), 'план')
-        # маржа отдела = сумма столбца «Маржа» по строкам; сверяем с итогом в строке «План»
-        gc = next(c for c in range(1, 14) if hdr[c] == 'маржа')
-        g = sum(num(w.cell(r, gc).value) for r in range(2, end))
-        total = num(w.cell(end, gc).value)
-        if abs(g - total) > 1:
-            errors.append(f'{team}: маржа по строкам не равна итогу на вкладке')
-        if team == 'Актобе':   # как в «даш борде»: плюс 40% сервиса Актобе по курсу 450
-            g += dash.get('Сервис Актобе', (0, 0))[1] * 0.4 / 450
-        gm[team] = {'p': round(dash.get('GM ' + team, (0, 0))[0]), 'g': round(g), 'c': costs.get(team, 0)}
+        # план и факт по марже — только из «даш борда» (решение Ермека 23.12.2026: там верные данные)
+        if 'GM ' + team not in dash:
+            errors.append(f'{team}: в «даш борде» нет строки GM {team}')
+        gp, g = dash.get('GM ' + team, (0, 0))
+        gm[team] = {'p': round(gp), 'g': round(g), 'c': costs.get(team, 0)}
         plan, fact = dash.get(team, (None, None))
         s = sum(m['fact'] for m in mops.values()); p = sum(m['plan'] for m in mops.values())
         if s != fact:
