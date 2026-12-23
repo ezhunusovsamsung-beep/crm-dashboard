@@ -3,7 +3,7 @@
    Это удобство, а не защита: выбрать можно любое имя. */
 (function(){
   if(!window.CRM||!document.querySelector('.topnav'))return;
-  var C=window.CRM,K='crmMe',nav=document.querySelector('.topnav'),plan=null,vac=null,period='today',peek=null,app=false;
+  var C=window.CRM,K='crmMe',nav=document.querySelector('.topnav'),plan=null,kpi=null,vac=null,period='today',peek=null,app=false;
   var me=null;try{me=JSON.parse(localStorage.getItem(K)||'null')}catch(e){}
   if(me&&me.t==='mop'&&!C.MOP_DATA.some(function(m){return m.team===me.team&&m.name===me.name}))me=null;
   var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})};
@@ -20,7 +20,7 @@
   +'#myWrap .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}#myWrap .seg button{min-height:44px;border:1px solid var(--border);border-radius:10px;background:none;font-weight:600;font-size:14px}#myWrap .seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}'
   +'#myWrap .row{display:flex;width:100%;min-height:46px;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border:0;border-top:1px solid var(--border);background:none;text-align:left;font-size:15px}#myWrap .row:disabled{cursor:default;color:inherit;opacity:1}#myWrap .row b{font-size:18px;font-variant-numeric:tabular-nums}#myWrap button.row:not(:disabled) b{color:var(--accent);text-decoration:underline;text-underline-offset:3px}#myWrap .row.in{padding-left:16px;color:var(--ink-2)}'
   +'#myWrap .goal{font-size:16px;font-weight:600;line-height:1.35}#myWrap .team{border-color:var(--accent);background:var(--accent-soft)}#myWrap .team .bar{background:var(--surface)}#myWrap .team.done{border-color:var(--good);background:var(--good-soft)}#myWrap .team.done .goal{color:var(--good)}#myWrap .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}#myWrap .two .card{text-align:left;width:100%}#myWrap .bad .big{color:var(--critical)}#myWrap .good .big{color:var(--good)}#myWrap .lim{display:grid;grid-template-columns:1fr auto;gap:0 12px;font-size:15px;margin-top:10px}#myWrap .lim .bar{grid-column:1/-1;margin:6px 0 0;height:8px}'
-  +'#myWrap .pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}#myWrap .pick button{min-height:48px;padding:8px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);text-align:left;font-size:16px}#myWrap .grp{margin:20px 0 8px;font-weight:600;font-size:14px;color:var(--ink-2)}'
+  +'#myWrap .left{font-weight:700}#myWrap .left.ok{color:var(--good)}#myWrap .pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}#myWrap .pick button{min-height:48px;padding:8px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);text-align:left;font-size:16px}#myWrap .grp{margin:20px 0 8px;font-weight:600;font-size:14px;color:var(--ink-2)}'
   +'#myWrap table{width:100%;min-width:0;table-layout:auto;border-collapse:collapse;font:inherit;font-size:14px}#myWrap th,#myWrap td{font-family:inherit;white-space:normal;min-width:0;text-transform:none;letter-spacing:0;padding:10px 3px;border-top:1px solid var(--border);text-align:right;font-variant-numeric:tabular-nums}#myWrap th{border:0;font-size:12px;font-weight:500;color:var(--ink-2)}#myWrap th:first-child,#myWrap td:first-child{text-align:left}#myWrap td:nth-child(2){white-space:nowrap}#myWrap td button{font-size:14px;line-height:1.2;border:0;background:none;padding:6px 0;text-align:left;color:var(--accent);font-weight:600}#myWrap tr.sum td{font-weight:700}';
   document.head.appendChild(st);
 
@@ -54,6 +54,13 @@
     return h+'<div class="big">'+p.fact+' <small>'+(p.plan?'из '+p.plan+' ':'')+'ед.</small></div><div class="bar"><i class="'+(r>=1?'ok':'')+'" style="width:'+Math.min(100,r*100)+'%"></i></div>'
       +'<div class="sub">'+(p.plan?'Выполнено '+pct(p.fact,p.plan)+' · '+(left>0?'осталось '+left+' ед.':left<0?'сверх плана '+(-left)+' ед.':'план закрыт'):'План не поставлен')+(rank?' · '+rank:'')+'</div>'
       +'<div class="sub">Сводная таблица, '+esc(plan.updated)+(old?' · новый месяц ещё не загружен':'')+'</div></div>'}
+  /* KPI из Power BI: [факт, план] */
+  function kBlock(t,n){
+    var T=kpi&&kpi.teams[t],k=T&&(n?T.mops[n]:T.total);if(!k)return '';
+    return '<div class="card"><h3>'+(n?(me.t==='mop'?'Мой KPI':'KPI'):'KPI отдела')+'</h3>'+[['calls','Звонки'],['visits','Выезды'],['cat','Единицы по категории']].filter(function(a){return k[a[0]][1]>0}).map(function(a){
+      var f=k[a[0]][0],p=k[a[0]][1],left=p-f;
+      return '<div class="lim"><span>'+a[1]+' <b>'+f+'</b> из '+p+'</span><span class="left'+(left>0?'':' ok')+'">'+(left>0?'ещё '+left:'выполнено')+'</span><div class="bar"><i class="'+(left>0?'':'ok')+'" style="width:'+Math.min(100,f/p*100)+'%"></i></div></div>'}).join('')
+      +'<div class="sub" style="margin-top:12px">По данным BI на '+esc(kpi.updated)+'. Звонки: исходящие, уникальные, дольше 30 секунд</div></div>'}
   function seg(){return '<div class="seg">'+C.LEADS_DATA.periods.map(function(p){return '<button type="button" data-p="'+p.key+'" aria-pressed="'+(p.key===period)+'">'+esc(p.label)+'</button>'}).join('')+'</div>'}
   function lBlock(o,t,n){
     var per=C.LEADS_DATA.periods.filter(function(p){return p.key===period})[0];
@@ -79,14 +86,14 @@
   function person(t,n){
     var m=C.MOP_DATA.filter(function(x){return x.team===t&&x.name===n})[0],p=mP(t,n),rank='';
     if(p){var all=Object.keys(tP(t).mops).map(function(k){return tP(t).mops[k].fact});rank='место '+(1+all.filter(function(f){return f>p.fact}).length)+' из '+all.length+' в отделе'}
-    return bonus(t)+pBlock(p,rank)+dBlock(m.overdue,m.none,t,n)+lBlock(mopL(period,t,n)||{total:0},t,n)+limBlock(t,n)+vBlock(t,n)}
+    return bonus(t)+pBlock(p,rank)+kBlock(t,n)+dBlock(m.overdue,m.none,t,n)+lBlock(mopL(period,t,n)||{total:0},t,n)+limBlock(t,n)+vBlock(t,n)}
   function table(rows,sum){
     return '<div class="card"><h3>'+(me.t==='all'&&!peek?'По отделам':'По сотрудникам')+'</h3>'+seg()+'<table><thead><tr><th></th><th>Факт / план</th><th>Лиды</th><th>Кач.</th><th>Проср.</th><th>Без дел</th></tr></thead><tbody>'
       +rows.map(function(r){return '<tr><td><button type="button" data-go="'+esc(r.go)+'">'+esc(r.n)+'</button></td><td>'+(r.p?r.p.fact+' / '+r.p.plan:'—')+'</td><td>'+r.l.total+'</td><td>'+r.l.good+'</td><td>'+r.o+'</td><td>'+r.x+'</td></tr>'}).join('')+'</tbody></table></div>'}
   function add(L,k){return L.reduce(function(a,m){return a+m[k]},0)}
   function team(t){
     var M=C.MOP_DATA.filter(function(m){return m.team===t});
-    return bonus(t)+dBlock(add(M,'overdue'),add(M,'none'),t,'')+table(M.map(function(m){return {n:m.name,go:'m|'+t+'|'+m.name,p:mP(t,m.name),l:mopL(period,t,m.name)||{total:0,good:0},o:m.overdue,x:m.none}}))}
+    return bonus(t)+kBlock(t,'')+dBlock(add(M,'overdue'),add(M,'none'),t,'')+table(M.map(function(m){return {n:m.name,go:'m|'+t+'|'+m.name,p:mP(t,m.name),l:mopL(period,t,m.name)||{total:0,good:0},o:m.overdue,x:m.none}}))}
   function all(){
     var T=[];C.MOP_DATA.forEach(function(m){if(T.indexOf(m.team)<0)T.push(m.team)});
     var s=plan&&{plan:0,fact:0};if(s)T.forEach(function(t){if(tP(t)){s.plan+=tP(t).plan;s.fact+=tP(t).fact}});
@@ -123,6 +130,7 @@
   });
 
   fetch('plan.json?t='+Date.now()).then(function(r){return r.ok?r.json():null}).then(function(j){plan=j;draw()}).catch(function(){});
+  fetch('kpi.json?t='+Date.now()).then(function(r){return r.ok?r.json():null}).then(function(j){kpi=j;draw()}).catch(function(){});
   fetch('vacation.html').then(function(r){return r.ok?r.text():''}).then(function(h){
     var m=/const DATA=(\[\[.*?\]\]);/.exec(h),y=/new Date\((\d{4}),m-1/.exec(h);if(m&&y){vac={rows:JSON.parse(m[1]),y:+y[1]};draw()}}).catch(function(){});
 })();
