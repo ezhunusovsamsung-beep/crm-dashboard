@@ -78,8 +78,8 @@ const bucket=ts=>ts===undefined?'none':ts<dayStart?'overdue':ts<dayStart+D?'toda
 const mk=()=>({overdue:0,today:0,week:0,nextWeek:0,later:0,none:0});
 const DATA={spec:{},repeat:{}};for(const t of TEAMS){DATA.spec[t]=mk();DATA.repeat[t]=mk();}
 const mopAgg={};IDS.forEach(i=>mopAgg[i]={overdue:0,none:0,deals:0});
-let specCount=0,repeatCount=0;const DEAL_ITEMS={m:IDS.map(i=>NAMES[i]),o:[],n:[]};
-for(const d of deals.flat()){if(d.cat!==51)mopAgg[d.mop].deals++;const k=d.cat===0?'spec':d.cat===51?'repeat':null;if(!k)continue;if(k==='spec')specCount++;else repeatCount++;const b=bucket(A.mind[d.id]);DATA[k][TEAM_OF[d.mop]][b]++;if(b==='overdue'){mopAgg[d.mop].overdue++;DEAL_ITEMS.o.push([IDS.indexOf(d.mop),d.id,k==='spec'?'s':'r',A.mind[d.id]]);}if(b==='none'){mopAgg[d.mop].none++;DEAL_ITEMS.n.push([IDS.indexOf(d.mop),d.id,k==='spec'?'s':'r']);}}
+let specCount=0,repeatCount=0;const DEAL_ITEMS={m:IDS.map(i=>NAMES[i]),o:[],n:[],t:[]};
+for(const d of deals.flat()){if(d.cat!==51)mopAgg[d.mop].deals++;const k=d.cat===0?'spec':d.cat===51?'repeat':null;if(!k)continue;if(k==='spec')specCount++;else repeatCount++;const b=bucket(A.mind[d.id]);DATA[k][TEAM_OF[d.mop]][b]++;if(b==='overdue'){mopAgg[d.mop].overdue++;DEAL_ITEMS.o.push([IDS.indexOf(d.mop),d.id,k==='spec'?'s':'r',A.mind[d.id]]);}if(b==='today'){DEAL_ITEMS.t.push([IDS.indexOf(d.mop),d.id,k==='spec'?'s':'r',A.mind[d.id]]);}if(b==='none'){mopAgg[d.mop].none++;DEAL_ITEMS.n.push([IDS.indexOf(d.mop),d.id,k==='spec'?'s':'r']);}}
 const MOP_DATA=IDS.map(i=>({team:TEAM_OF[i],name:NAMES[i],overdue:mopAgg[i].overdue,none:mopAgg[i].none}));
 const limMap={};lim.forEach(l=>limMap[l.id]=l);
 const LIMITS_DATA=IDS.map(i=>({team:TEAM_OF[i],name:NAMES[i],deals:mopAgg[i].deals,contacts:limMap[i].contacts,companies:limMap[i].companies}));
@@ -121,7 +121,7 @@ const ov=Object.values(R.DATA.spec).concat(Object.values(R.DATA.repeat)).reduce(
 let bad=0;const scripts=[...s.matchAll(/<script(?![^>]*src)[^>]*>([\s\S]*?)<\/script>/g)];chk.scripts=scripts.length;for(const m of scripts){try{new Function(m[1]);}catch(e){bad++;}}chk.scriptErr=bad;
 let tests=0,diff=0;const LDd=R.LEADS_DATA;
 for(const p of LDd.periods){const mm=LDd[p.key];const flat=[];for(const t of TEAMSL)for(const m of mm.mops[t])flat.push(m);for(let i=0;i<R.LEAD_ITEMS.m.length;i++){const m=flat[i];if(m.name!==R.LEAD_ITEMS.m[i]){diff++;continue;}let tot=0,g=0,b=0,r=0,w=0,n=0;for(const it of R.LEAD_ITEMS.i){if(it[3]!==i||!(it[2]>=p.ms))continue;tot++;if(it[4]==='g')g++;else if(it[4]==='b')b++;else if(it[4]==='r')r++;else if(it[4]==='w')w++;else if(it[4]==='n'){n++;w++;}}tests++;if(m.total!==tot||m.good!==g||m.bad!==b||m.repeat!==r||m.work!==w||m.naz!==n)diff++;}}
-chk.dealItems=[R.DEAL_ITEMS.o.length===R.MOP_DATA.reduce((a,m)=>a+m.overdue,0),R.DEAL_ITEMS.n.length===R.MOP_DATA.reduce((a,m)=>a+m.none,0)].every(Boolean);chk.tests=tests;chk.diff=diff;chk.mops=R.MOP_DATA.length;chk.itemsM=R.LEAD_ITEMS.m.length;
+chk.dealItems=[R.DEAL_ITEMS.o.length===R.MOP_DATA.reduce((a,m)=>a+m.overdue,0),R.DEAL_ITEMS.n.length===R.MOP_DATA.reduce((a,m)=>a+m.none,0),R.DEAL_ITEMS.t.length===Object.values(R.DATA.spec).concat(Object.values(R.DATA.repeat)).reduce((a,t)=>a+t.today,0)].every(Boolean);chk.tests=tests;chk.diff=diff;chk.mops=R.MOP_DATA.length;chk.itemsM=R.LEAD_ITEMS.m.length;
 chk.ok = chk.struct && chk.dateMatches===1 && chk.title===1 && chk.sw===2 && chk.lim===2 && chk.rl===1 && chk.LT===1 && chk.lines[0]===chk.lines[1] && chk.spec[0]===chk.spec[1] && chk.rep[0]===chk.rep[1] && chk.ov[0]===chk.ov[1] && chk.scripts===1 && chk.scriptErr===0 && chk.diff===0 && chk.mops===23 && chk.itemsM===25 && chk.dealItems;
 
 const L=R.LEADS_DATA;
