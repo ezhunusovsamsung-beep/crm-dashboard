@@ -23,6 +23,9 @@ button{cursor:pointer}:focus-visible{outline:2px solid var(--accent);outline-off
 .bar{height:8px;border-radius:4px;background:var(--track);margin:7px 0 4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent);border-radius:0 4px 4px 0}
 .bad{color:var(--bad);font-weight:600}
 .key{display:flex;gap:16px;margin-bottom:6px}.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+
+@media(max-width:480px){.big{font-size:20px}}
+.pick{display:flex;gap:10px;flex-wrap:wrap}
 svg{display:block;width:100%;height:auto}svg text{fill:var(--ink2);font-size:11px}
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}th,td{text-align:right;padding:8px 6px;border-top:1px solid var(--border);white-space:nowrap}th{color:var(--ink2);font-weight:500}th:first-child,td:first-child{text-align:left}
 summary{cursor:pointer;padding:10px 0;color:var(--ink2)}
@@ -34,10 +37,10 @@ summary{cursor:pointer;padding:10px 0;color:var(--ink2)}
 <main id="app" hidden></main>
 <script>
 (function(){'use strict';
-var D=null,M=0,$=function(i){return document.getElementById(i)};
+var D=null,V=null,M=0,$=function(i){return document.getElementById(i)};
 var N=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
-function f(n){return Math.round(n).toLocaleString('ru-RU')}
+function f(n){return (Math.round(n)||0).toLocaleString('ru-RU')}
 function m(n){return f(n)+(D.currency?' '+esc(D.currency):'')}
 function b(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0)})}
 async function open(code){
@@ -52,33 +55,43 @@ async function open(code){
   return JSON.parse(new TextDecoder().decode(await S.decrypt({name:'AES-GCM',iv:b(e.iv)},aes,b(e.data))));
 }
 function chart(){
-  var W=Math.max(280,Math.min(640,innerWidth-66)),H=230,x0=8,y0=22,h=170,bw=(W-16)/12,B=Math.min(16,bw*.36),mx=Math.max.apply(null,D.months.map(function(x){return Math.max(x.plan,x.spent)}));
+  var W=Math.max(280,Math.min(640,innerWidth-66)),H=230,x0=8,y0=22,h=170,bw=(W-16)/12,B=Math.min(16,bw*.36),mx=Math.max.apply(null,V.months.map(function(x){return Math.max(x.plan,x.spent)}));
   if(!mx)return '<p class="sub">Появится, когда внесём план или первые траты.</p>';
-  var s='<div class="key sub"><span><i style="background:var(--plan)"></i>План</span><span><i style="background:var(--accent)"></i>Потрачено</span></div><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="План и факт расходов по месяцам">';
+  var hp=V.months.some(function(x){return x.plan}),s='<div class="key sub">'+(hp?'<span><i style="background:var(--plan)"></i>План</span>':'')+'<span><i style="background:var(--accent)"></i>Потрачено</span></div><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="План и факт расходов по месяцам">';
   s+='<text x="'+x0+'" y="12">Максимум: '+m(mx)+'</text><line x1="'+x0+'" x2="'+(W-8)+'" y1="'+(y0+h)+'" y2="'+(y0+h)+'" stroke="var(--border)"/>';
-  D.months.forEach(function(x,i){[['plan','План'],['spent','Потрачено']].forEach(function(q,j){var v=Math.max(0,x[q[0]]),z=h*v/mx,X=x0+i*bw+bw/2-B-1+j*(B+2),r=Math.min(4,z,B/2);
+  V.months.forEach(function(x,i){[['plan','План'],['spent','Потрачено']].forEach(function(q,j){var v=Math.max(0,x[q[0]]),z=h*v/mx,X=x0+i*bw+bw/2-(hp?B+1:B/2)+(hp?j*(B+2):0),r=Math.min(4,z,B/2);
     if(z)s+='<path fill="var(--'+(j?'accent':'plan')+')" d="M'+X+' '+(y0+h)+'v'+(r-z)+'q0 '+-r+' '+r+' '+-r+'h'+(B-2*r)+'q'+r+' 0 '+r+' '+r+'v'+(z-r)+'z"><title>'+N[i]+', '+q[1]+': '+m(v)+'</title></path>'});
     s+='<text text-anchor="middle" x="'+(x0+i*bw+bw/2)+'" y="'+(y0+h+18)+'">'+N[i].slice(0,3)+'</text>'});
   return s+'</svg>';
 }
 function draw(){
-  var x=D.months[M],left=x.income-x.spent-x.saved,cats=D.cats.filter(function(c){return c.plan[M]||c.fact[M]});
-  var h='<div class="head"><div><h1>Семейный бюджет '+esc(D.year)+'</h1><div class="sub">Обновлено '+esc(D.updated)+'</div></div><button id="out">Выйти</button></div>';
-  h+='<select id="mon" aria-label="Месяц">'+N.map(function(n,i){return '<option value="'+i+'"'+(i===M?' selected':'')+'>'+n+'</option>'}).join('')+'</select><div class="tiles">';
-  [['Получено',x.income],['Потрачено',x.spent],['Отложено на цели',x.saved],['Остаток',left]].forEach(function(t){h+='<div class="card"><div class="sub">'+t[0]+'</div><div class="big">'+m(t[1])+'</div></div>'});
+  var past=V!==D,x=V.months[M],left=x.income-x.spent-x.saved,cats=V.cats.filter(function(c){return c.plan[M]||c.fact[M]}),yrs=[D].concat(D.past||[]);
+  var h='<div class="head"><div><h1>Семейный бюджет '+esc(V.year)+'</h1><div class="sub">Обновлено '+esc(D.updated)+'</div></div><button id="out">Выйти</button></div><div class="pick">';
+  if(yrs.length>1)h+='<select id="yr" aria-label="Год">'+yrs.map(function(y,i){return '<option value="'+i+'"'+(y===V?' selected':'')+'>'+esc(y.year)+'</option>'}).join('')+'</select>';
+  h+='<select id="mon" aria-label="Месяц">'+N.map(function(n,i){return '<option value="'+i+'"'+(i===M?' selected':'')+'>'+n+'</option>'}).join('')+'</select></div>';
+  var all=V.months.reduce(function(q,z){return q+z.spent},0),tiles=past?[['Потрачено за месяц',x.spent],['Из них на жизнь',V.cats.reduce(function(q,c){return q+((D.living||[]).indexOf(c.name)>=0?c.fact[M]:0)},0)],['Потрачено за год',all],['В среднем в месяц',all/12]]:[['Получено',x.income],['Потрачено',x.spent],['Отложено на цели',x.saved],['Остаток',left]];
+  if(!past&&D.living){var lp=0,lf=0;V.cats.forEach(function(c){if(D.living.indexOf(c.name)>=0){lp+=c.plan[M];lf+=c.fact[M]}});
+    h+='<section class="card"><div class="line"><h2>На жизнь в этом месяце</h2><span class="'+(lf>lp?'bad':'sub')+'">'+(lf>lp?'⚠ Сверх лимита '+m(lf-lp):'Осталось '+m(lp-lf))+'</span></div><div class="big">'+m(lf)+' <span class="sub">из '+m(lp)+'</span></div><div class="bar"><i style="width:'+(lp?Math.max(0,Math.min(100,lf/lp*100)):0)+'%"></i></div><div class="sub">Без ипотеки, кредитов и коммунальных</div></section>'}
+  h+='<div class="tiles">';
+  tiles.forEach(function(t){h+='<div class="card"><div class="sub">'+t[0]+'</div><div class="big">'+m(t[1])+'</div></div>'});
+  if(past&&V.note)h+='</div><div class="sub" style="margin-top:12px">'+esc(V.note);
   h+='</div><section class="card"><h2>Расходы по категориям</h2>';
-  if(!cats.length)h+='<p class="sub">За этот месяц пока нет ни плана, ни трат.</p>';
+  if(!cats.length)h+='<p class="sub">За этот месяц пока нет трат.</p>';
   cats.sort(function(p,q){return q.fact[M]-p.fact[M]}).forEach(function(c){var p=c.plan[M],v=c.fact[M],o=v-p;
-    h+='<div class="row"><div class="line"><span>'+esc(c.name)+'</span><b>'+m(v)+'</b></div><div class="bar"><i style="width:'+(p?Math.min(100,v/p*100):v?100:0)+'%"></i></div><div class="line sub"><span>'+(p?'План '+m(p):'Без плана')+'</span><span class="'+(o>0?'bad':'')+'">'+(o>0?'⚠ Сверх плана '+m(o):'Осталось '+m(-o))+'</span></div></div>'});
+    h+='<div class="row"><div class="line"><span>'+esc(c.name)+'</span><b>'+m(v)+'</b></div><div class="bar"><i style="width:'+(p?Math.max(0,Math.min(100,v/p*100)):Math.max(0,x.spent?v/x.spent*100:0))+'%"></i></div><div class="line sub"><span>'+(p?'План '+m(p):past?(x.spent?Math.round(v/x.spent*100):0)+'% от трат месяца':'Без плана')+'</span><span class="'+(o>0&&!past?'bad':'')+'">'+(past?'':o>0?'⚠ Сверх плана '+m(o):'Осталось '+m(-o))+'</span></div></div>'});
+  if(!past){
   h+='</section><section class="card"><h2>Цели</h2>';
   if(!D.goals.length)h+='<p class="sub">Цели ещё не внесены.</p>';
   D.goals.forEach(function(g){var p=g.sum?Math.min(100,g.have/g.sum*100):0;
     h+='<div class="row"><div class="line"><span>'+esc(g.name)+(g.due?' <span class="sub">до '+esc(g.due)+'</span>':'')+'</span><b>'+Math.floor(p)+'%</b></div><div class="bar"><i style="width:'+p+'%"></i></div><div class="line sub"><span>'+m(g.have)+' из '+m(g.sum)+', осталось '+m(Math.max(0,g.sum-g.have))+'</span>'+(g.perMonth?'<span>Нужно '+m(g.perMonth)+' в месяц</span>':'')+'</div></div>'});
-  h+='</section><section class="card"><h2>Расходы по месяцам</h2>'+chart()+'<details><summary>Показать таблицей</summary><div class="scroll"><table><tr><th>Месяц</th><th>План</th><th>Потрачено</th><th>Получено</th><th>Отложено</th></tr>'+D.months.map(function(q,i){return '<tr><td>'+N[i]+'</td><td>'+f(q.plan)+'</td><td>'+f(q.spent)+'</td><td>'+f(q.income)+'</td><td>'+f(q.saved)+'</td></tr>'}).join('')+'</table></div></details></section>';
-  $('app').innerHTML=h;$('mon').onchange=function(){M=+this.value;draw();$('mon').focus()};$('out').onclick=function(){D=null;location.reload()};
+  }
+  h+='</section><section class="card"><h2>Расходы по месяцам</h2>'+chart()+'<details><summary>Показать таблицей</summary><div class="scroll"><table><tr><th>Месяц</th>'+(past?'':'<th>План</th>')+'<th>Потрачено</th>'+(past?'':'<th>Получено</th><th>Отложено</th>')+'</tr>'+V.months.map(function(q,i){return '<tr><td>'+N[i]+'</td>'+(past?'':'<td>'+f(q.plan)+'</td>')+'<td>'+f(q.spent)+'</td>'+(past?'':'<td>'+f(q.income)+'</td><td>'+f(q.saved)+'</td>')+'</tr>'}).join('')+'</table></div></details>';
+  h+='<details><summary>Категории по месяцам</summary><div class="scroll"><table><tr><th>Категория</th>'+N.map(function(n){return '<th>'+n.slice(0,3)+'</th>'}).join('')+'<th>Год</th></tr>'+V.cats.map(function(c){return '<tr><td>'+esc(c.name)+'</td>'+c.fact.map(function(v){return '<td>'+f(v)+'</td>'}).join('')+'<td>'+f(c.fact.reduce(function(p,q){return p+q},0))+'</td></tr>'}).join('')+'</table></div></details></section>';
+  if((D.sources||[]).length)h+='<section class="card"><h2>Выписки загружены</h2>'+D.sources.map(function(q){return '<div class="line"><span>'+esc(q.name)+'</span><span class="sub">по '+esc(q.to)+'</span></div>'}).join('')+'</section>';
+  $('app').innerHTML=h;$('mon').onchange=function(){M=+this.value;draw();$('mon').focus()};if($('yr'))$('yr').onchange=function(){V=[D].concat(D.past||[])[+this.value];draw();$('yr').focus()};$('out').onclick=function(){D=null;location.reload()};
 }
 document.querySelector('form').addEventListener('submit',async function(e){e.preventDefault();$('err').textContent='';$('go').disabled=true;$('go').textContent='Открываю…';
-  try{D=await open($('code').value);$('code').value='';var t=new Date(Date.now()+18e6);M=t.getUTCFullYear()===+D.year?t.getUTCMonth():t.getUTCFullYear()>+D.year?11:0;$('gate').hidden=true;$('app').hidden=false;document.title='Семейный бюджет';draw()}
+  try{D=await open($('code').value);V=D;$('code').value='';var t=new Date(Date.now()+18e6);var ty=t.getUTCFullYear();V=[D].concat(D.past||[]).filter(function(y){return +y.year===ty})[0]||D;M=+V.year===ty?t.getUTCMonth():ty>+D.year?11:0;$('gate').hidden=true;$('app').hidden=false;document.title='Семейный бюджет';draw()}
   catch(x){D=null;$('err').textContent=x.message==='net'||x instanceof TypeError?'Нет связи. Попробуйте ещё раз.':'Код не подошёл.'}
   $('go').disabled=false;$('go').textContent='Открыть';
 });
