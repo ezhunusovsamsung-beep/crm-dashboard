@@ -14,7 +14,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function api(m,p){for(let k=0;k<5;k++){try{const r=await fetch(BASE+m+'.json',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(p)});const j=await r.json();if(j.error){if(k===4)throw new Error(m+': '+j.error+' '+(j.error_description||''));await sleep(1200*(k+1));continue;}return j;}catch(e){if(k===4)throw e;await sleep(1200*(k+1));}}}
 
 const TEAMS=['Уральск','Костанай','Актобе','Команда А','Команда В'];
-const T2={'Уральск':[74614,68892,68658,80412,68432],'Костанай':[79136,87528,91352,89968],'Актобе':[30114,19757,68918,68940],'Команда А':[8837,56294,79404,87116,87118],'Команда В':[9913,68434,81848,68700,89512]};
+const T2={'Уральск':[74614,68892,68658,80412,68432],'Костанай':[79136,87528,91352,89968],'Актобе':[30114,19757,68918,68940],'Команда А':[8837,56294,79404,87116,87118,92882],'Команда В':[9913,68434,81848,68700,89512]};
 const TEAM_OF={};for(const t of TEAMS)for(const i of T2[t])TEAM_OF[i]=t;
 const CCT='Колл-центр';const TEAM_OF_L={...TEAM_OF,68576:CCT,68534:CCT};const TL=[...TEAMS,CCT];
 const UPD=[68576,1122,68534,73670,68654];

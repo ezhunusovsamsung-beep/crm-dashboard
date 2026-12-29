@@ -13,7 +13,7 @@ function getVar(s,name){const m=new RegExp('var '+name+'\\s*=\\s*').exec(s);if(!
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function api(m,p){for(let k=0;k<5;k++){try{const r=await fetch(BASE+m+'.json',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(p)});const j=await r.json();if(j.error){await sleep(1200*(k+1));continue;}return j;}catch(e){await sleep(1200*(k+1));}}throw new Error('api fail '+m);}
 const TEAMS=['Уральск','Костанай','Актобе','Команда А','Команда В'];
-const T2={'Уральск':[74614,68892,68658,80412,68432],'Костанай':[79136,87528,91352,89968],'Актобе':[30114,19757,68918,68940],'Команда А':[8837,56294,79404,87116,87118],'Команда В':[9913,68434,81848,68700,89512]};
+const T2={'Уральск':[74614,68892,68658,80412,68432],'Костанай':[79136,87528,91352,89968],'Актобе':[30114,19757,68918,68940],'Команда А':[8837,56294,79404,87116,87118,92882],'Команда В':[9913,68434,81848,68700,89512]};
 const IDS=[];const TEAM_OF={};for(const t of TEAMS)for(const i of T2[t]){IDS.push(i);TEAM_OF[i]=t;}
 const CCT='Колл-центр';const CCIDS=[68576,68534];const TEAMSL=[...TEAMS,CCT];const T2L={...T2,[CCT]:CCIDS};const TEAM_OF_L={...TEAM_OF};CCIDS.forEach(i=>TEAM_OF_L[i]=CCT);const IDSL=[...IDS,...CCIDS];
 const EXCL=[68746];const UPD=[68576,1122,68534,73670,68654];
@@ -127,7 +127,7 @@ let bad=0;const scripts=[...s.matchAll(/<script(?![^>]*src)[^>]*>([\s\S]*?)<\/sc
 let tests=0,diff=0;const LDd=R.LEADS_DATA;
 for(const p of LDd.periods){const mm=LDd[p.key];const flat=[];for(const t of TEAMSL)for(const m of mm.mops[t])flat.push(m);for(let i=0;i<R.LEAD_ITEMS.m.length;i++){const m=flat[i];if(m.name!==R.LEAD_ITEMS.m[i]){diff++;continue;}let tot=0,g=0,b=0,r=0,w=0,n=0;for(const it of R.LEAD_ITEMS.i){if(it[3]!==i||!(it[2]>=p.ms))continue;tot++;if(it[4]==='g')g++;else if(it[4]==='b')b++;else if(it[4]==='r')r++;else if(it[4]==='w')w++;else if(it[4]==='n'){n++;w++;}}tests++;if(m.total!==tot||m.good!==g||m.bad!==b||m.repeat!==r||m.work!==w||m.naz!==n)diff++;}}
 chk.dealItems=[R.DEAL_ITEMS.o.length===R.MOP_DATA.reduce((a,m)=>a+m.overdue,0),R.DEAL_ITEMS.n.length===R.MOP_DATA.reduce((a,m)=>a+m.none,0),R.DEAL_ITEMS.t.length===Object.values(R.DATA.spec).concat(Object.values(R.DATA.repeat)).reduce((a,t)=>a+t.today,0)].every(Boolean);chk.tests=tests;chk.diff=diff;chk.mops=R.MOP_DATA.length;chk.itemsM=R.LEAD_ITEMS.m.length;
-chk.ok = chk.struct && chk.dateMatches===1 && chk.title===1 && chk.sw===2 && chk.lim===2 && chk.rl===1 && chk.LT===1 && chk.lines[0]===chk.lines[1] && chk.spec[0]===chk.spec[1] && chk.rep[0]===chk.rep[1] && chk.ov[0]===chk.ov[1] && chk.scripts===1 && chk.scriptErr===0 && chk.diff===0 && chk.mops===23 && chk.itemsM===25 && chk.dealItems && chk.app===1;
+chk.ok = chk.struct && chk.dateMatches===1 && chk.title===1 && chk.sw===2 && chk.lim===2 && chk.rl===1 && chk.LT===1 && chk.lines[0]===chk.lines[1] && chk.spec[0]===chk.spec[1] && chk.rep[0]===chk.rep[1] && chk.ov[0]===chk.ov[1] && chk.scripts===1 && chk.scriptErr===0 && chk.diff===0 && chk.mops===IDS.length && chk.itemsM===IDSL.length && chk.dealItems && chk.app===1;
 
 const L=R.LEADS_DATA;
 const top=[...R.LIMITS_DATA].sort((a,b)=>b.contacts-a.contacts).slice(0,3).map(x=>x.name+' '+x.contacts);
