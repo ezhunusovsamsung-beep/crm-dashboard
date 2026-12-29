@@ -3,12 +3,15 @@
    Это удобство, а не защита: выбрать можно любое имя. */
 (function(){
   if(!window.CRM||!document.querySelector('.topnav'))return;
-  var C=window.CRM,K='crmMe',nav=document.querySelector('.topnav'),plan=null,kpi=null,vac=null,gm=null,gkeys=null,gopen={},gerr='',gbusy=false,period='today',peek=null,app=false;
+  var C=window.CRM,K='crmMe',nav=document.querySelector('.topnav'),plan=null,kpi=null,sales=null,smon='',sopen={},vac=null,gm=null,gkeys=null,gopen={},gerr='',gbusy=false,period='today',peek=null,app=false;
   var me=null;try{me=JSON.parse(localStorage.getItem(K)||'null')}catch(e){}
   if(me&&me.t==='mop'&&!C.MOP_DATA.some(function(m){return m.team===me.team&&m.name===me.name}))me=null;
   var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})};
   var pct=function(a,b){return b?Math.round(a/b*100)+'%':'—'};
 
+  /* Отдел маркетинга: вместо показателей — проданная техника (sales.json) */
+  var MK='Отдел маркетинга',MKN='Евгения Мусаева';
+  function mkt(o){return o&&o.team===MK?{t:'mkt',team:MK,name:MKN}:o}
   var st=document.createElement('style');
   st.textContent='.topnav{grid-template-columns:repeat(4,1fr)!important}.topnav button{padding:8px 6px!important}@media(max-width:480px){.topnav{gap:6px!important}.topnav button{font-size:12px!important;padding:8px 2px!important;white-space:normal!important;line-height:1.15}}'
   +'#crmRefresh{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:40;display:flex;align-items:center;gap:8px;min-height:46px;padding:10px 18px;border:0;border-radius:23px;background:var(--accent);color:#fff;font:inherit;font-weight:600;font-size:15px;box-shadow:0 3px 12px rgba(0,0,0,.28);cursor:pointer;touch-action:manipulation}#crmRefresh em{font-style:normal}#crmRefresh span{font-size:19px;line-height:1}#crmRefresh.go span{animation:crmspin .9s linear infinite}@keyframes crmspin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#crmRefresh.go span{animation:none}}body{padding-bottom:84px!important}body.vac #crmRefresh#crmRefresh#crmRefresh{display:flex!important}#myWrap{display:none;max-width:760px;margin:0 auto;padding-bottom:40px}body.me #myWrap{display:block}body.me .topnav ~ *:not(#myWrap):not(#leadModal):not(#crmRefresh):not(#pinGate):not(script):not(style){display:none!important}'
@@ -22,6 +25,9 @@
   +'#myWrap .goal{font-size:16px;font-weight:600;line-height:1.35}#myWrap .team{border-color:var(--accent);background:var(--accent-soft)}#myWrap .team .bar{background:var(--surface)}#myWrap .team.done{border-color:var(--good);background:var(--good-soft)}#myWrap .team.done .goal{color:var(--good)}#myWrap .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}#myWrap .two .card{text-align:left;width:100%}#myWrap .bad .big{color:var(--critical)}#myWrap .good .big{color:var(--good)}#myWrap .lim{display:grid;grid-template-columns:1fr auto;gap:0 12px;font-size:15px;margin-top:10px}#myWrap .lim .bar{grid-column:1/-1;margin:6px 0 0;height:8px}'
   +'#myWrap .left{font-weight:700}#myWrap .left.ok{color:var(--good)}#myWrap .code{display:flex;gap:8px;margin-bottom:8px}#myWrap .code input{flex:1;min-width:0;min-height:46px;font:inherit;font-size:16px;letter-spacing:.06em;padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--ink)}#myWrap .code button{min-height:46px;padding:8px 16px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-weight:600}#myWrap .er{color:var(--critical)}#planSec table{min-width:0;width:100%;font-size:13px}#planSec th,#planSec td{font-family:inherit;padding:10px 8px;text-align:right;white-space:nowrap;text-transform:none;letter-spacing:0}#planSec th{font-size:12px;font-weight:500}#planSec th:first-child,#planSec td:first-child{text-align:left;white-space:normal}#planSec button{font:inherit;font-weight:600;color:var(--ink);border:0;background:none;padding:6px 0;text-align:left;cursor:pointer}#planSec .in{padding-left:22px;color:var(--ink-2)}#planSec .z{color:var(--ink-3)}#planSec .tt td{font-weight:700;border-bottom:0}#planSec .ok b{color:var(--good)}#planSec .mb{display:block;height:4px;border-radius:2px;background:var(--surface-2);margin-top:5px;overflow:hidden}#planSec .mb i{display:block;height:100%;background:var(--accent)}#planSec .ok .mb i{background:var(--good)}@media(max-width:480px){#planSec th,#planSec td{padding:9px 4px;font-size:12px}#planSec .in{padding-left:12px}}#myWrap .pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}#myWrap .pick button{min-height:48px;padding:8px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);text-align:left;font-size:16px}#myWrap .grp{margin:20px 0 8px;font-weight:600;font-size:14px;color:var(--ink-2)}'
   +'#myWrap table{width:100%;min-width:0;table-layout:auto;border-collapse:collapse;font:inherit;font-size:14px}#myWrap th,#myWrap td{font-family:inherit;white-space:normal;min-width:0;text-transform:none;letter-spacing:0;padding:10px 3px;border-top:1px solid var(--border);text-align:right;font-variant-numeric:tabular-nums}#myWrap th{border:0;font-size:12px;font-weight:500;color:var(--ink-2)}#myWrap th:first-child,#myWrap td:first-child{text-align:left}#myWrap td:nth-child(2){white-space:nowrap}#myWrap td button{font-size:14px;line-height:1.2;border:0;background:none;padding:6px 0;text-align:left;color:var(--accent);font-weight:600}#myWrap tr.sum td{font-weight:700}';
+  st.textContent+='#myWrap .mon{display:flex;gap:8px;margin-bottom:14px}#myWrap .mon button{flex:none;width:48px;min-height:48px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--accent);font-size:20px;font-weight:600}#myWrap .mon button:disabled{opacity:.35;cursor:default}#myWrap .mon select{flex:1;min-width:0;min-height:48px;padding:8px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:16px;font-weight:600}'
+  +'#myWrap .reg{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 6px}#myWrap .reg h3{margin:0;font-size:18px}#myWrap .reg b{font-size:26px;line-height:1;font-variant-numeric:tabular-nums}#myWrap .row .ar{display:inline-block;width:18px;color:var(--ink-2)}#myWrap button.mp b{color:var(--ink)!important;text-decoration:none!important}'
+  +'#myWrap .sale{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:46px;padding:4px 0 4px 18px;border-top:1px solid var(--border);font-size:15px}#myWrap .sale span{min-width:0;overflow-wrap:anywhere}#myWrap .sale i{font-style:normal;font-size:12px;font-weight:600;padding:2px 7px;border-radius:6px;background:var(--accent-soft);color:var(--accent);margin-left:6px;white-space:nowrap}#myWrap .sale a{flex:none;display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-weight:600;font-size:14px;text-decoration:underline;text-underline-offset:3px}#myWrap .sale em{flex:none;font-style:normal;font-size:13px;color:var(--ink-2)}';
   document.head.appendChild(st);
 
   var b1=nav.querySelector('.tn1'),b2=nav.querySelector('.tn2'),b3=document.createElement('button');
@@ -157,25 +163,46 @@
   function all(){
     var T=[];C.MOP_DATA.forEach(function(m){if(T.indexOf(m.team)<0)T.push(m.team)});
     var s=plan&&{plan:0,fact:0};if(s)T.forEach(function(t){if(tP(t)){s.plan+=tP(t).plan;s.fact+=tP(t).fact}});
-    return pBlock(s)+gBlock('')+dBlock(add(C.MOP_DATA,'overdue'),add(C.MOP_DATA,'none'),'','')+table(T.map(function(t){var M=C.MOP_DATA.filter(function(m){return m.team===t});return {n:t,go:'t|'+t,p:tP(t),l:sumT(period,t),o:add(M,'overdue'),x:add(M,'none')}}))}
+    return pBlock(s)+gBlock('')+dBlock(add(C.MOP_DATA,'overdue'),add(C.MOP_DATA,'none'),'','')+table(T.map(function(t){var M=C.MOP_DATA.filter(function(m){return m.team===t});return {n:t,go:'t|'+t,p:tP(t),l:sumT(period,t),o:add(M,'overdue'),x:add(M,'none')}}))+'<div class="card"><h3>Проданная техника</h3><button type="button" class="row" data-sall="1"><span>По отделам и МОП, со ссылками на сделки</span><b>→</b></button></div>'}
+
+  var MONN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+  function sBlock(){
+    if(!sales)return '<div class="card"><div class="sub">Загружаю продажи…</div></div>';
+    var K=Object.keys(sales.months).sort();if(!sales.months[smon])smon=K[K.length-1];
+    var i=K.indexOf(smon),M=sales.months[smon],T=[],q=function(L){return L.reduce(function(a,r){return a+(r.q||1)},0)};
+    C.MOP_DATA.forEach(function(m){if(T.indexOf(m.team)<0)T.push(m.team)});
+    var L={d:['deal','Сделка'],k:['contact','Контакт'],c:['company','Компания'],l:['lead','Лид']};
+    var h='<div class="mon"><button type="button" data-sm="'+(K[i-1]||'')+'" aria-label="Предыдущий месяц"'+(i?'':' disabled')+'>←</button><select aria-label="Месяц">'
+      +K.slice().reverse().map(function(k){return '<option value="'+k+'"'+(k===smon?' selected':'')+'>'+MONN[k.slice(5)-1]+' '+k.slice(0,4)+'</option>'}).join('')
+      +'</select><button type="button" data-sm="'+(K[i+1]||'')+'" aria-label="Следующий месяц"'+(i<K.length-1?'':' disabled')+'>→</button></div>'
+      +'<div class="card"><h3>Продано техники</h3><div class="big">'+q(M.rows)+' <small>ед. по всем отделам</small></div>'+(i===K.length-1?'<div class="sub" style="margin-top:8px">Обновлено '+esc(sales.updated)+'</div>':'')+'</div>';
+    return h+T.map(function(t){
+      var R=M.rows.filter(function(r){return r.t===t}),N=[],n=q(R),tot=M.tot&&(M.tot[t]||0);
+      R.forEach(function(r){if(N.indexOf(r.m)<0)N.push(r.m)});
+      N=N.map(function(m){var a=R.filter(function(r){return r.m===m});return {m:m,a:a,n:q(a)}}).sort(function(a,b){return b.n-a.n||a.m.localeCompare(b.m)});
+      return '<div class="card"><div class="reg"><h3>'+esc(t)+'</h3><b>'+n+'</b></div>'+(M.tot&&tot!==n?'<div class="sub">В итогах года в «Сводной»: '+tot+'</div>':'')+(R.length?'':'<div class="sub">Продаж нет</div>')
+        +N.map(function(p){var k=t+'|'+p.m,o=!!sopen[k];
+          return '<button type="button" class="row mp" data-so="'+esc(k)+'" aria-expanded="'+o+'"><span><span class="ar">'+(o?'▾':'▸')+'</span>'+esc(p.m)+'</span><b>'+p.n+'</b></button>'
+            +(o?p.a.map(function(r){var u=r.l&&L[r.l[0]];return '<div class="sale"><span>'+esc(r.x)+(r.q?' × '+r.q:'')+(r.b?'<i>БУ</i>':'')+'</span>'+(u?'<a href="https://nkb.bitrix24.kz/crm/'+u[0]+'/details/'+(+r.l[1])+'/" target="_blank" rel="noopener">'+u[1]+' ↗</a>':'<em>нет ссылки</em>')+'</div>'}).join(''):'')}).join('')+'</div>'}).join('')}
 
   function choose(){
     var h='<div class="top"><div><h2>Кто ты?</h2><div class="sub">Выбери себя один раз, дальше здесь будут твои показатели</div></div></div>',t='';
     C.MOP_DATA.forEach(function(m){if(m.team!==t){if(t)h+='</div>';t=m.team;h+='<div class="grp">'+esc(t)+'</div><div class="pick"><button type="button" data-me="head|'+esc(t)+'|">Руководитель отдела</button>'}h+='<button type="button" data-me="mop|'+esc(t)+'|'+esc(m.name)+'">'+esc(m.name)+'</button>'});
-    return h+'</div><div class="grp">Другое</div><div class="pick"><button type="button" data-me="all||">Директор, все отделы</button></div>'}
+    return h+'</div><div class="grp">Другое</div><div class="pick"><button type="button" data-me="all||">Директор, все отделы</button><button type="button" data-me="mkt|'+MK+'|'+MKN+'">'+MKN+' · отдел маркетинга</button></div>'}
 
   function draw(){
     if(!document.body.classList.contains('me'))return;
     if(app&&(!me||me.t==='view')){box.innerHTML='<div class="card"><h3>Сотрудник не выбран</h3><div class="sub">Нажми на полоску вверху экрана и выбери себя, здесь появятся твои показатели</div></div>';return}
     if(!me){box.innerHTML=choose();return}
     gAuto();
-    var v=peek||me,title=v.t==='mop'||v.t==='staff'?v.name:v.t==='head'?v.team:'Все отделы',date=(document.querySelector('.header .date')||{}).textContent||'';
-    box.innerHTML='<div class="top"><div><h2>'+esc(title)+'</h2><div class="sub">'+(v.t==='mop'||v.t==='staff'?esc(v.team)+' · ':'')+'срез '+esc(date)+'</div></div>'+(app&&!peek?'':'<button type="button" class="chg" data-x="'+(peek?'back':'who')+'">'+(peek?'← Назад':'Сменить')+'</button>')+'</div>'
-      +(v.t==='staff'?vBlock(v.team,v.name):v.t==='mop'?person(v.team,v.name):v.t==='head'?team(v.team):all())}
+    var v=peek||me,title=v.t==='mkt'?(peek?'Проданная техника':v.name):v.t==='mop'||v.t==='staff'?v.name:v.t==='head'?v.team:'Все отделы',date=(document.querySelector('.header .date')||{}).textContent||'';
+    box.innerHTML='<div class="top"><div><h2>'+esc(title)+'</h2><div class="sub">'+(v.t==='mkt'?'Проданная техника по отделам и МОП':(v.t==='mop'||v.t==='staff'?esc(v.team)+' · ':'')+'срез '+esc(date))+'</div></div>'+(app&&!peek?'':'<button type="button" class="chg" data-x="'+(peek?'back':'who')+'">'+(peek?'← Назад':'Сменить')+'</button>')+'</div>'
+      +(v.t==='mkt'?sBlock():v.t==='staff'?vBlock(v.team,v.name):v.t==='mop'?person(v.team,v.name):v.t==='head'?team(v.team):all())}
 
   var stack=[];
   /* Вызывает приложение «Аудит CRM» (1.4+): кто выбран при входе. t: mop | head | all | staff | view */
   window.crmSetMe=function(o){
+    o=mkt(o);
     if(o.t==='mop'&&!C.MOP_DATA.some(function(m){return m.team===o.team&&m.name===o.name}))o={t:'view'};
     var s=JSON.stringify(o);if(app&&s===JSON.stringify(me))return;
     app=true;me=o;peek=null;stack=[];try{localStorage.setItem(K,s)}catch(e){}dfil=null;drawDuty();draw()};
@@ -185,15 +212,20 @@
     else if(D.x==='who'){me=null;peek=null;draw();window.scrollTo(0,0)}
     else if(D.x==='back'){peek=stack.pop()||null;draw();window.scrollTo(0,0)}
     else if(D.go){var g=D.go.split('|');stack.push(peek);peek=g[0]==='t'?{t:'head',team:g[1]}:{t:'mop',team:g[1],name:g[2]};draw();window.scrollTo(0,0)}
+    else if(D.sm){smon=D.sm;draw()}
+    else if(D.so){sopen[D.so]=!sopen[D.so];draw()}
+    else if(D.sall!==undefined){stack.push(peek);peek=mkt({team:MK});draw();window.scrollTo(0,0)}
     else if(D.p){period=D.p;draw()}
     else if(D.d)window.openDealList(D.d==='o'?'p':D.d,D.t||null,D.m||null);
     else if(D.k){var c=b.closest('.card');window.openLeadList(D.k,c.dataset.t,c.dataset.m,period)}
   });
 
+  box.addEventListener('change',function(e){if(e.target.matches('.mon select')){smon=e.target.value;draw()}});
   box.addEventListener('submit',function(e){e.preventDefault();gUnlock(e.target.elements.c.value)});
   fetch('duty.json?t='+Date.now()).then(function(r){return r.ok?r.json():null}).then(function(j){duty=j;drawDuty()}).catch(function(){});
   Promise.all(['gm.json','gmkeys.json'].map(function(f){return fetch(f+'?t='+Date.now()).then(function(r){return r.ok?r.json():null})})).then(function(a){gm=a[0];gkeys=a[1];draw()}).catch(function(){});
   fetch('plan.json?t='+Date.now()).then(function(r){return r.ok?r.json():null}).then(function(j){plan=j;drawMain();draw()}).catch(function(){});
+  fetch('sales.json?t='+Date.now()).then(function(r){return r.ok?r.json():null}).then(function(j){sales=j;draw()}).catch(function(){});
   fetch('kpi.json?t='+Date.now()).then(function(r){return r.ok?r.json():null}).then(function(j){kpi=j;drawMain();draw()}).catch(function(){});
   fetch('vacation.html').then(function(r){return r.ok?r.text():''}).then(function(h){
     var m=/const DATA=(\[\[.*?\]\]);/.exec(h),y=/new Date\((\d{4}),m-1/.exec(h);if(m&&y){vac={rows:JSON.parse(m[1]),y:+y[1]};draw()}}).catch(function(){});
@@ -205,7 +237,7 @@
   function refresh(quiet){
     if(rbusy)return;rbusy=true;rb.classList.add('go');say('Обновляю…');
     var tab=['vac','me','duty'].filter(function(c){return document.body.classList.contains(c)})[0]||'main';
-    var F=['./','index.html','my.js','pin.js','plan.json','kpi.json','duty.json','gm.json','gmkeys.json','vacation.html'];
+    var F=['./','index.html','my.js','pin.js','plan.json','kpi.json','sales.json','duty.json','gm.json','gmkeys.json','vacation.html'];
     fetch('manifest.json?net='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return navigator.serviceWorker?navigator.serviceWorker.getRegistrations().then(function(g){return Promise.all(g.map(function(x){return x.update()}))}).catch(function(){}):0})
     .then(function(){return Promise.all(F.map(function(f){return fetch(f,{cache:'reload'}).catch(function(){})}))})
     .then(function(){try{sessionStorage.setItem(TK,JSON.stringify({t:tab,at:Date.now()}))}catch(e){}location.reload()})

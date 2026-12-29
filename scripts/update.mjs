@@ -112,6 +112,8 @@ chk.struct=[same(oL[0],R.LIMITS_DATA[0]),same(oM[0],R.MOP_DATA[0]),same(oD,R.DAT
 for(const [k,v] of [['LIMITS_DATA',R.LIMITS_DATA],['MOP_DATA',R.MOP_DATA],['DATA',R.DATA],['LEADS_DATA',R.LEADS_DATA],['LEAD_ITEMS',R.LEAD_ITEMS],['NAZ_SEEN',R.NAZ_SEEN],['DEAL_ITEMS',R.DEAL_ITEMS],['REP_SEEN',R.REP_SEEN],['HIST_STATE',R.HIST_STATE]])setVar(k,v);
 // Строка для приложения: просрочено = старые дела + сегодняшние, время которых прошло к срезу. APK берёт первую «var MOP_DATA» на странице.
 const snapT=Math.floor(now.getTime()/6e4)*6e4-H5;const APP=R.MOP_DATA.map((m,i)=>({team:m.team,name:m.name,overdue:m.overdue+R.DEAL_ITEMS.t.filter(r=>r[0]===i&&r[3]<snapT).length}));
+// вход для маркетинга: в приложении выбирает себя, my.js открывает проданную технику
+APP.push({team:'Отдел маркетинга',name:'Евгения Мусаева',overdue:0});
 chk.app=(s.match(/<!--APP var MOP_DATA: .*?; -->/g)||[]).length;s=s.replace(/<!--APP var MOP_DATA: .*?; -->/,()=>'<!--APP var MOP_DATA: '+JSON.stringify(APP)+'; -->');chk.appOver=APP.reduce((a,m)=>a+m.overdue,0);
 const dm=s.match(/\d{2}\.\d{2}\.\d{4}\s*\d{2}:\d{2}/g)||[];chk.dateMatches=dm.length;chk.oldDate=dm[0];
 s=s.replace(/\d{2}\.\d{2}\.\d{4}\s*\d{2}:\d{2}/,R.almaty);
