@@ -186,7 +186,7 @@
     else if(D.x==='back'){peek=stack.pop()||null;draw();window.scrollTo(0,0)}
     else if(D.go){var g=D.go.split('|');stack.push(peek);peek=g[0]==='t'?{t:'head',team:g[1]}:{t:'mop',team:g[1],name:g[2]};draw();window.scrollTo(0,0)}
     else if(D.p){period=D.p;draw()}
-    else if(D.d)window.openDealList(D.d,D.t||null,D.m||null);
+    else if(D.d)window.openDealList(D.d==='o'?'p':D.d,D.t||null,D.m||null);
     else if(D.k){var c=b.closest('.card');window.openLeadList(D.k,c.dataset.t,c.dataset.m,period)}
   });
 

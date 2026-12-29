@@ -110,6 +110,9 @@ const oL=getVar(src,'LIMITS_DATA'),oM=getVar(src,'MOP_DATA'),oD=getVar(src,'DATA
 const T='Уральск';
 chk.struct=[same(oL[0],R.LIMITS_DATA[0]),same(oM[0],R.MOP_DATA[0]),same(oD,R.DATA),same(oD.spec[T],R.DATA.spec[T]),same(oLD,R.LEADS_DATA),same(oLD.today,R.LEADS_DATA.today),same(oLD.week.teams,R.LEADS_DATA.week.teams),same(oLD.week.teams[T],R.LEADS_DATA.week.teams[T]),same(oLD.week.mops[T][0],R.LEADS_DATA.week.mops[T][0]),same(oLD.periods[0],R.LEADS_DATA.periods[0]),same(oLD.week.sources[0],R.LEADS_DATA.week.sources[0]),same(oLD.week.statuses[0],R.LEADS_DATA.week.statuses[0]),same(oLI,R.LEAD_ITEMS)].every(Boolean);
 for(const [k,v] of [['LIMITS_DATA',R.LIMITS_DATA],['MOP_DATA',R.MOP_DATA],['DATA',R.DATA],['LEADS_DATA',R.LEADS_DATA],['LEAD_ITEMS',R.LEAD_ITEMS],['NAZ_SEEN',R.NAZ_SEEN],['DEAL_ITEMS',R.DEAL_ITEMS],['REP_SEEN',R.REP_SEEN],['HIST_STATE',R.HIST_STATE]])setVar(k,v);
+// Строка для приложения: просрочено = старые дела + сегодняшние, время которых прошло к срезу. APK берёт первую «var MOP_DATA» на странице.
+const snapT=Math.floor(now.getTime()/6e4)*6e4-H5;const APP=R.MOP_DATA.map((m,i)=>({team:m.team,name:m.name,overdue:m.overdue+R.DEAL_ITEMS.t.filter(r=>r[0]===i&&r[3]<snapT).length}));
+chk.app=(s.match(/<!--APP var MOP_DATA: .*?; -->/g)||[]).length;s=s.replace(/<!--APP var MOP_DATA: .*?; -->/,()=>'<!--APP var MOP_DATA: '+JSON.stringify(APP)+'; -->');chk.appOver=APP.reduce((a,m)=>a+m.overdue,0);
 const dm=s.match(/\d{2}\.\d{2}\.\d{4}\s*\d{2}:\d{2}/g)||[];chk.dateMatches=dm.length;chk.oldDate=dm[0];
 s=s.replace(/\d{2}\.\d{2}\.\d{4}\s*\d{2}:\d{2}/,R.almaty);
 const cnt=(x)=>s.split(x).length-1;
@@ -122,7 +125,7 @@ let bad=0;const scripts=[...s.matchAll(/<script(?![^>]*src)[^>]*>([\s\S]*?)<\/sc
 let tests=0,diff=0;const LDd=R.LEADS_DATA;
 for(const p of LDd.periods){const mm=LDd[p.key];const flat=[];for(const t of TEAMSL)for(const m of mm.mops[t])flat.push(m);for(let i=0;i<R.LEAD_ITEMS.m.length;i++){const m=flat[i];if(m.name!==R.LEAD_ITEMS.m[i]){diff++;continue;}let tot=0,g=0,b=0,r=0,w=0,n=0;for(const it of R.LEAD_ITEMS.i){if(it[3]!==i||!(it[2]>=p.ms))continue;tot++;if(it[4]==='g')g++;else if(it[4]==='b')b++;else if(it[4]==='r')r++;else if(it[4]==='w')w++;else if(it[4]==='n'){n++;w++;}}tests++;if(m.total!==tot||m.good!==g||m.bad!==b||m.repeat!==r||m.work!==w||m.naz!==n)diff++;}}
 chk.dealItems=[R.DEAL_ITEMS.o.length===R.MOP_DATA.reduce((a,m)=>a+m.overdue,0),R.DEAL_ITEMS.n.length===R.MOP_DATA.reduce((a,m)=>a+m.none,0),R.DEAL_ITEMS.t.length===Object.values(R.DATA.spec).concat(Object.values(R.DATA.repeat)).reduce((a,t)=>a+t.today,0)].every(Boolean);chk.tests=tests;chk.diff=diff;chk.mops=R.MOP_DATA.length;chk.itemsM=R.LEAD_ITEMS.m.length;
-chk.ok = chk.struct && chk.dateMatches===1 && chk.title===1 && chk.sw===2 && chk.lim===2 && chk.rl===1 && chk.LT===1 && chk.lines[0]===chk.lines[1] && chk.spec[0]===chk.spec[1] && chk.rep[0]===chk.rep[1] && chk.ov[0]===chk.ov[1] && chk.scripts===1 && chk.scriptErr===0 && chk.diff===0 && chk.mops===23 && chk.itemsM===25 && chk.dealItems;
+chk.ok = chk.struct && chk.dateMatches===1 && chk.title===1 && chk.sw===2 && chk.lim===2 && chk.rl===1 && chk.LT===1 && chk.lines[0]===chk.lines[1] && chk.spec[0]===chk.spec[1] && chk.rep[0]===chk.rep[1] && chk.ov[0]===chk.ov[1] && chk.scripts===1 && chk.scriptErr===0 && chk.diff===0 && chk.mops===23 && chk.itemsM===25 && chk.dealItems && chk.app===1;
 
 const L=R.LEADS_DATA;
 const top=[...R.LIMITS_DATA].sort((a,b)=>b.contacts-a.contacts).slice(0,3).map(x=>x.name+' '+x.contacts);

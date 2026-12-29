@@ -9,7 +9,7 @@ COL = {'cat': 4, 'calls': 6, 'visits': 8}
 tr = str.maketrans('қңғүұөәіһё', 'кнгууоаихе')
 norm = lambda s: s.lower().translate(tr).split()
 html = open('index.html', encoding='utf-8').read()
-a = html.index('var MOP_DATA')
+a = re.search(r'var MOP_DATA\s*=', html).start()
 mops = re.findall(r'"team":"([^"]*)","name":"([^"]*)"', html[a:html.index('];', a)])
 
 
