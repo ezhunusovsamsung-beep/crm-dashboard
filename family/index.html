@@ -25,6 +25,8 @@ button{cursor:pointer}:focus-visible{outline:2px solid var(--accent);outline-off
 .key{display:flex;gap:16px;margin-bottom:6px}.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
 
 @media(max-width:480px){.big{font-size:20px}}
+.tabs{display:flex;gap:8px;margin-bottom:14px}.tabs button{flex:1;padding:8px 10px}.tabs button[aria-pressed=true]{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
+.pay{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 0;border-top:1px solid var(--border);cursor:pointer}.pay:first-of-type{border:0}.pay input{width:24px;height:24px;min-height:0;margin:0;flex:none;accent-color:var(--accent)}.pay span{flex:1}.pay.on span,.pay.on b{color:var(--ink2);text-decoration:line-through}
 .pick{display:flex;gap:10px;flex-wrap:wrap}
 svg{display:block;width:100%;height:auto}svg text{fill:var(--ink2);font-size:11px}
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}th,td{text-align:right;padding:8px 6px;border-top:1px solid var(--border);white-space:nowrap}th{color:var(--ink2);font-weight:500}th:first-child,td:first-child{text-align:left}
@@ -37,7 +39,7 @@ summary{cursor:pointer;padding:10px 0;color:var(--ink2)}
 <main id="app" hidden></main>
 <script>
 (function(){'use strict';
-var D=null,V=null,M=0,$=function(i){return document.getElementById(i)};
+var D=null,V=null,M=0,T=0,P=null,$=function(i){return document.getElementById(i)};
 var N=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
 function f(n){return (Math.round(n)||0).toLocaleString('ru-RU')}
@@ -64,9 +66,26 @@ function chart(){
     s+='<text text-anchor="middle" x="'+(x0+i*bw+bw/2)+'" y="'+(y0+h+18)+'">'+N[i].slice(0,3)+'</text>'});
   return s+'</svg>';
 }
+function now(){var t=new Date(Date.now()+18e6);return t.getUTCFullYear()*12+t.getUTCMonth()}
+function key(){return 'pay-'+Math.floor(P/12)+'-'+(P%12+1)}
+function marks(){try{var a=JSON.parse(localStorage.getItem(key())||'[]');return Array.isArray(a)?a:[]}catch(e){return []}}
+function tabs(){return (D.payments||[]).length?'<div class="tabs"><button data-t="0" aria-pressed="'+!T+'">Расходы</button><button data-t="1" aria-pressed="'+!!T+'">Обязательные платежи</button></div>':''}
+function bind(){$('out').onclick=function(){D=null;location.reload()};document.querySelectorAll('[data-t]').forEach(function(q){q.onclick=function(){T=+q.dataset.t;show();document.querySelector('[data-t="'+T+'"]').focus()}})}
+function show(){T?pays():draw()}
+function pays(){
+  var lo=2026*12+11,hi=D.year*12+11;if(P===null)P=Math.max(lo,Math.min(hi,now()));
+  var on=marks(),L=D.payments,no=L.filter(function(p){return on.indexOf(p.id)<0}),sum=function(a){return a.reduce(function(q,p){return q+p.sum},0)},all=sum(L),left=sum(no),o='';
+  for(var i=lo;i<=hi;i++)o+='<option value="'+i+'"'+(i===P?' selected':'')+'>'+N[i%12]+' '+Math.floor(i/12)+'</option>';
+  var h='<div class="head"><div><h1>Обязательные платежи</h1><div class="sub">Отмечайте то, что уже оплатили</div></div><button id="out">Выйти</button></div>'+tabs()+'<select id="pm" aria-label="Месяц">'+o+'</select>';
+  h+='<section class="card"><div class="line"><h2>Оплачено '+(L.length-no.length)+' из '+L.length+'</h2><span class="sub">'+m(all-left)+' из '+m(all)+'</span></div>'+L.map(function(p){var c=on.indexOf(p.id)>=0;return '<label class="pay'+(c?' on':'')+'"><input type="checkbox" data-p="'+esc(p.id)+'"'+(c?' checked':'')+'><span>'+esc(p.name)+'</span><b>'+m(p.sum)+'</b></label>'}).join('')+'<p id="perr" class="bad" role="alert"></p></section>';
+  h+='<section class="card" aria-live="polite"><h2>Ещё не оплачено</h2>'+(no.length?no.map(function(p){return '<div class="row line"><span>'+esc(p.name)+'</span><b>'+m(p.sum)+'</b></div>'}).join('')+'<div class="row line" style="align-items:baseline"><span>Итого осталось оплатить</span><span class="big">'+m(left)+'</span></div>':'<p>✓ Всё оплачено за этот месяц.</p>')+'</section><p class="sub">Галки сохраняются только в этом браузере на этом устройстве.</p>';
+  $('app').innerHTML=h;bind();$('pm').onchange=function(){P=+this.value;pays();$('pm').focus()};
+  document.querySelectorAll('[data-p]').forEach(function(q){q.onchange=function(){var a=marks().filter(function(z){return z!==q.dataset.p}),ok=true;if(q.checked)a.push(q.dataset.p);
+    try{localStorage.setItem(key(),JSON.stringify(a))}catch(e){ok=false}pays();if(!ok)$('perr').textContent='Браузер не дал сохранить галку. Откройте страницу не в режиме инкогнито.';document.querySelector('[data-p="'+q.dataset.p+'"]').focus()}});
+}
 function draw(){
   var past=V!==D,x=V.months[M],left=x.income-x.spent-x.saved,cats=V.cats.filter(function(c){return c.plan[M]||c.fact[M]}),yrs=[D].concat(D.past||[]);
-  var h='<div class="head"><div><h1>Семейный бюджет '+esc(V.year)+'</h1><div class="sub">Обновлено '+esc(D.updated)+'</div></div><button id="out">Выйти</button></div><div class="pick">';
+  var h='<div class="head"><div><h1>Семейный бюджет '+esc(V.year)+'</h1><div class="sub">Обновлено '+esc(D.updated)+'</div></div><button id="out">Выйти</button></div>'+tabs()+'<div class="pick">';
   if(yrs.length>1)h+='<select id="yr" aria-label="Год">'+yrs.map(function(y,i){return '<option value="'+i+'"'+(y===V?' selected':'')+'>'+esc(y.year)+'</option>'}).join('')+'</select>';
   h+='<select id="mon" aria-label="Месяц">'+N.map(function(n,i){return '<option value="'+i+'"'+(i===M?' selected':'')+'>'+n+'</option>'}).join('')+'</select></div>';
   var all=V.months.reduce(function(q,z){return q+z.spent},0),tiles=past?[['Потрачено за месяц',x.spent],['Из них на жизнь',V.cats.reduce(function(q,c){return q+((D.living||[]).indexOf(c.name)>=0?c.fact[M]:0)},0)],['Потрачено за год',all],['В среднем в месяц',all/12]]:[['Получено',x.income],['Потрачено',x.spent],['Отложено на цели',x.saved],['Остаток',left]];
@@ -88,7 +107,7 @@ function draw(){
   h+='</section><section class="card"><h2>Расходы по месяцам</h2>'+chart()+'<details><summary>Показать таблицей</summary><div class="scroll"><table><tr><th>Месяц</th>'+(past?'':'<th>План</th>')+'<th>Потрачено</th>'+(past?'':'<th>Получено</th><th>Отложено</th>')+'</tr>'+V.months.map(function(q,i){return '<tr><td>'+N[i]+'</td>'+(past?'':'<td>'+f(q.plan)+'</td>')+'<td>'+f(q.spent)+'</td>'+(past?'':'<td>'+f(q.income)+'</td><td>'+f(q.saved)+'</td>')+'</tr>'}).join('')+'</table></div></details>';
   h+='<details><summary>Категории по месяцам</summary><div class="scroll"><table><tr><th>Категория</th>'+N.map(function(n){return '<th>'+n.slice(0,3)+'</th>'}).join('')+'<th>Год</th></tr>'+V.cats.map(function(c){return '<tr><td>'+esc(c.name)+'</td>'+c.fact.map(function(v){return '<td>'+f(v)+'</td>'}).join('')+'<td>'+f(c.fact.reduce(function(p,q){return p+q},0))+'</td></tr>'}).join('')+'</table></div></details></section>';
   if((D.sources||[]).length)h+='<section class="card"><h2>Выписки загружены</h2>'+D.sources.map(function(q){return '<div class="line"><span>'+esc(q.name)+'</span><span class="sub">по '+esc(q.to)+'</span></div>'}).join('')+'</section>';
-  $('app').innerHTML=h;$('mon').onchange=function(){M=+this.value;draw();$('mon').focus()};if($('yr'))$('yr').onchange=function(){V=[D].concat(D.past||[])[+this.value];draw();$('yr').focus()};$('out').onclick=function(){D=null;location.reload()};
+  $('app').innerHTML=h;$('mon').onchange=function(){M=+this.value;draw();$('mon').focus()};if($('yr'))$('yr').onchange=function(){V=[D].concat(D.past||[])[+this.value];draw();$('yr').focus()};bind();
 }
 document.querySelector('form').addEventListener('submit',async function(e){e.preventDefault();$('err').textContent='';$('go').disabled=true;$('go').textContent='Открываю…';
   try{D=await open($('code').value);V=D;$('code').value='';var t=new Date(Date.now()+18e6);var ty=t.getUTCFullYear();V=[D].concat(D.past||[]).filter(function(y){return +y.year===ty})[0]||D;M=+V.year===ty?t.getUTCMonth():ty>+D.year?11:0;$('gate').hidden=true;$('app').hidden=false;document.title='Семейный бюджет';draw()}
