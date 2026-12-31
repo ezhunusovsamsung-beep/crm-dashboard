@@ -3,6 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Бюджет">
 <title>Вход</title>
 <style>
 :root{color-scheme:light dark;--bg:#F6F4EE;--surface:#fff;--track:#ECE7DB;--ink:#1E2429;--ink2:#57616A;--border:#DEDACC;--accent:#2B5F82;--on:#fff;--plan:#A9A698;--bad:#AA3A2E;--good:#2E7D5B}
@@ -31,9 +32,10 @@ button{cursor:pointer}:focus-visible{outline:2px solid var(--accent);outline-off
 svg{display:block;width:100%;height:auto}svg text{fill:var(--ink2);font-size:11px}
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}th,td{text-align:right;padding:8px 6px;border-top:1px solid var(--border);white-space:nowrap}th{color:var(--ink2);font-weight:500}th:first-child,td:first-child{text-align:left}
 summary{cursor:pointer;padding:10px 0;color:var(--ink2)}
-#gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}#gate form{width:min(360px,100%);margin:0}#gate input{width:100%;margin-top:12px}
+.mid{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}#gate form{width:min(360px,100%);margin:0}#gate input{width:100%;margin-top:12px}
 </style></head><body>
-<div id="gate"><form class="card"><h1>Вход</h1><label class="sub" for="code">Введите код доступа</label>
+<div id="wait" class="mid" hidden>Открываю…</div>
+<div id="gate" class="mid" hidden><form class="card"><h1>Вход</h1><label class="sub" for="code">Введите код доступа. Это устройство его запомнит</label>
 <input id="code" type="password" autocomplete="current-password" autocapitalize="characters" spellcheck="false">
 <button class="primary" id="go">Открыть</button><p id="err" class="bad" role="alert"></p></form></div>
 <main id="app" hidden></main>
@@ -45,17 +47,22 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.ch
 function f(n){return (Math.round(n)||0).toLocaleString('ru-RU')}
 function m(n){return f(n)+(D.currency?' '+esc(D.currency):'')}
 function b(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0)})}
-async function open(code){
-  var r=await fetch('data.json?net='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('net');
-  var e=await r.json(),S=crypto.subtle;
-  var base=await S.importKey('raw',new TextEncoder().encode(code.toUpperCase().replace(/[^A-Z0-9]/g,'')),'PBKDF2',false,['deriveKey']);
+// На устройстве хранится только неизвлекаемый ключ, сам код не сохраняется
+function store(mode,fn){return new Promise(function(ok,no){var q=indexedDB.open('family',1);q.onupgradeneeded=function(){q.result.createObjectStore('k')};q.onerror=function(){no(q.error)};
+  q.onsuccess=function(){var db=q.result,t=db.transaction('k',mode),z=fn(t.objectStore('k'));t.oncomplete=function(){db.close();ok(z.result)};t.onerror=t.onabort=function(){db.close();no(t.error)}}})}
+async function fetchData(){var r;try{r=await fetch('data.json?net='+Date.now(),{cache:'no-store'})}catch(x){throw new Error('net')}if(!r.ok)throw new Error('net');return r.json()}
+async function unlock(e,code){
+  var S=crypto.subtle,base=await S.importKey('raw',new TextEncoder().encode(code.toUpperCase().replace(/[^A-Z0-9]/g,'')),'PBKDF2',false,['deriveKey']);
   var k=await S.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b(e.salt),iterations:e.iter},base,{name:'AES-GCM',length:256},false,['decrypt']);
-  var pk=await S.decrypt({name:'AES-GCM',iv:b(e.privIv)},k,b(e.priv));
-  var rsa=await S.importKey('pkcs8',pk,{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt']);
-  var raw=await S.decrypt({name:'RSA-OAEP'},rsa,b(e.key));
-  var aes=await S.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+  return S.importKey('pkcs8',await S.decrypt({name:'AES-GCM',iv:b(e.privIv)},k,b(e.priv)),{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt']);
+}
+async function read(e,rsa){
+  var S=crypto.subtle,aes=await S.importKey('raw',await S.decrypt({name:'RSA-OAEP'},rsa,b(e.key)),'AES-GCM',false,['decrypt']);
   return JSON.parse(new TextDecoder().decode(await S.decrypt({name:'AES-GCM',iv:b(e.iv)},aes,b(e.data))));
 }
+function start(){var t=new Date(Date.now()+18e6),ty=t.getUTCFullYear();V=[D].concat(D.past||[]).filter(function(y){return +y.year===ty})[0]||D;M=+V.year===ty?t.getUTCMonth():ty>+D.year?11:0;
+  $('gate').hidden=true;$('app').hidden=false;document.title='Семейный бюджет';show();
+  var at=Date.now();document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-at>6e5&&navigator.onLine)location.reload()})}
 function chart(){
   var W=Math.max(280,Math.min(640,innerWidth-66)),H=230,x0=8,y0=22,h=170,bw=(W-16)/12,B=Math.min(16,bw*.36),mx=Math.max.apply(null,V.months.map(function(x){return Math.max(x.plan,x.spent)}));
   if(!mx)return '<p class="sub">Появится, когда внесём план или первые траты.</p>';
@@ -70,7 +77,7 @@ function now(){var t=new Date(Date.now()+18e6);return t.getUTCFullYear()*12+t.ge
 function key(){return 'pay-'+Math.floor(P/12)+'-'+(P%12+1)}
 function marks(){try{var a=JSON.parse(localStorage.getItem(key())||'[]');return Array.isArray(a)?a:[]}catch(e){return []}}
 function tabs(){return (D.payments||[]).length?'<div class="tabs"><button data-t="0" aria-pressed="'+!T+'">Расходы</button><button data-t="1" aria-pressed="'+!!T+'">Обязательные платежи</button></div>':''}
-function bind(){$('out').onclick=function(){D=null;location.reload()};document.querySelectorAll('[data-t]').forEach(function(q){q.onclick=function(){T=+q.dataset.t;show();document.querySelector('[data-t="'+T+'"]').focus()}})}
+function bind(){$('out').onclick=async function(){D=null;try{await store('readwrite',function(o){return o.delete('key')})}catch(x){}location.reload()};document.querySelectorAll('[data-t]').forEach(function(q){q.onclick=function(){T=+q.dataset.t;show();document.querySelector('[data-t="'+T+'"]').focus()}})}
 function show(){T?pays():draw()}
 function pays(){
   var lo=2026*12+11,hi=D.year*12+11;if(P===null)P=Math.max(lo,Math.min(hi,now()));
@@ -109,11 +116,18 @@ function draw(){
   if((D.sources||[]).length)h+='<section class="card"><h2>Выписки загружены</h2>'+D.sources.map(function(q){return '<div class="line"><span>'+esc(q.name)+'</span><span class="sub">по '+esc(q.to)+'</span></div>'}).join('')+'</section>';
   $('app').innerHTML=h;$('mon').onchange=function(){M=+this.value;draw();$('mon').focus()};if($('yr'))$('yr').onchange=function(){V=[D].concat(D.past||[])[+this.value];draw();$('yr').focus()};bind();
 }
-document.querySelector('form').addEventListener('submit',async function(e){e.preventDefault();$('err').textContent='';$('go').disabled=true;$('go').textContent='Открываю…';
-  try{D=await open($('code').value);V=D;$('code').value='';var t=new Date(Date.now()+18e6);var ty=t.getUTCFullYear();V=[D].concat(D.past||[]).filter(function(y){return +y.year===ty})[0]||D;M=+V.year===ty?t.getUTCMonth():ty>+D.year?11:0;$('gate').hidden=true;$('app').hidden=false;document.title='Семейный бюджет';draw()}
-  catch(x){D=null;$('err').textContent=x.message==='net'||x instanceof TypeError?'Нет связи. Попробуйте ещё раз.':'Код не подошёл.'}
+document.querySelector('form').addEventListener('submit',async function(ev){ev.preventDefault();$('err').textContent='';$('go').disabled=true;$('go').textContent='Открываю…';
+  try{var e=await fetchData(),rsa=await unlock(e,$('code').value);D=await read(e,rsa);$('code').value='';try{await store('readwrite',function(o){return o.put(rsa,'key')})}catch(x){}start()}
+  catch(x){D=null;$('err').textContent=x.message==='net'?'Нет связи. Попробуйте ещё раз.':'Код не подошёл.'}
   $('go').disabled=false;$('go').textContent='Открыть';
 });
-$('code').focus();
+(async function(){var rsa=null;
+  try{rsa=await store('readonly',function(o){return o.get('key')})}catch(x){}
+  if(rsa){$('wait').hidden=false;try{var e=await fetchData();D=await read(e,rsa);$('wait').hidden=true;start();return}
+    catch(x){D=null;if(x.message==='net'){$('wait').innerHTML='<div class="card"><p>Нет связи. Код вводить не нужно.</p><button class="primary" id="re">Повторить</button></div>';$('re').onclick=function(){location.reload()};return}
+      try{await store('readwrite',function(o){return o.delete('key')})}catch(y){}}
+    $('wait').hidden=true}
+  $('gate').hidden=false;$('code').focus();
+})();
 })();
 </script></body></html>
